@@ -1,14 +1,14 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useLocation, useParams, useSearch } from "wouter";
 import { TrendingUp, ChevronLeft, ChevronRight, Building2, ArrowLeft, ExternalLink } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { motion } from "framer-motion";
 import Seo from "@/components/Seo";
 import { TickerOwnershipLink } from "@/components/thirteen-f/ticker-link";
 import { BiggestBetsTab, TopBuysTab, TopSellsTab, SummaryStatsTab, SummaryPortfolioTab } from "@/components/thirteen-f/summary-tabs";
 import { TickerOwnershipLookup } from "@/components/thirteen-f/ticker-lookup";
+import { FundTickerHistory } from "@/components/thirteen-f/fund-ticker-history";
 import {
   useList13fFunds,
   getList13fFundsQueryKey,
@@ -16,8 +16,6 @@ import {
   getGet13fFundQuartersQueryKey,
   useGet13fFundHoldings,
   getGet13fFundHoldingsQueryKey,
-  useGet13fPriceInfo,
-  getGet13fPriceInfoQueryKey,
   type ThirteenFHoldingRow,
   type HedgeFund,
 } from "@workspace/api-client-react";
@@ -397,20 +395,13 @@ function HoldingsTable({
   rows,
   currentQ,
   priorQ,
+  onHistory,
 }: {
   rows: ThirteenFHoldingRow[];
   currentQ: string;
   priorQ: string | null | undefined;
+  onHistory: (ticker: string) => void;
 }) {
-  const [selectedRow, setSelectedRow] = useState<{
-    name: string;
-    ticker: string | null;
-    colorClass: string;
-    currentPctAllocation: number | null | undefined;
-    priorPctAllocation: number | null | undefined;
-    pctChangeShares: number | null | undefined;
-  } | null>(null);
-
   return (
     <div className="rounded-xl border border-border bg-card overflow-auto max-h-[calc(100vh-370px)]">
       <table className="w-full text-xs border-collapse">
@@ -444,6 +435,7 @@ function HoldingsTable({
             <th className="text-right px-3 py-2.5 font-semibold text-muted-foreground whitespace-nowrap min-w-[90px]">
               % Change<br /><span className="font-normal opacity-70">Shares</span>
             </th>
+            <th className="text-left px-3 py-2.5 font-semibold text-muted-foreground">History</th>
           </tr>
         </thead>
         <tbody>
@@ -453,16 +445,8 @@ function HoldingsTable({
             return (
               <tr
                 key={`${row.name}-${i}`}
-                className={`border-b border-border/50 transition-colors ${row.isMiscellaneous ? "bg-muted/40 font-semibold" : "hover:bg-muted/30"} ${!row.isMiscellaneous && !row.comparisonUnavailable ? "cursor-pointer" : ""}`}
+                className={`border-b border-border/50 transition-colors ${row.isMiscellaneous ? "bg-muted/40 font-semibold" : "hover:bg-muted/30"}`}
                 title={row.isMiscellaneous ? "Combined market value of positions outside the retained top 100 and securities without a unique CUSIP-to-ticker match. Original unmatched records are preserved." : row.comparisonUnavailable ? "The prior filing may include positions grouped into Miscellaneous; buy/increase status is unavailable." : undefined}
-                onClick={() => !row.isMiscellaneous && !row.comparisonUnavailable && setSelectedRow({
-                  name: row.name,
-                  ticker: row.ticker ?? null,
-                  colorClass: row.colorClass,
-                  currentPctAllocation: row.currentPctAllocation,
-                  priorPctAllocation: row.priorPctAllocation,
-                  pctChangeShares: row.pctChangeShares,
-                })}
               >
                 {/* Name (Ticker) — color-coded */}
                 <td className={`px-3 py-2 sticky left-0 z-10 ${bg || "bg-card"}`}>
@@ -505,211 +489,24 @@ function HoldingsTable({
                     {row.colorClass === "new" ? "New" : fmtChange(row.pctChangeShares)}
                   </span>
                 </td>
+                <td className="px-3 py-2">
+                  {!row.isMiscellaneous && row.ticker ? (
+                    <button
+                      type="button"
+                      onClick={() => onHistory(row.ticker!)}
+                      className="rounded border border-border px-2 py-1 text-primary hover:bg-primary/10 whitespace-nowrap"
+                      aria-label={`View quarterly history for ${row.ticker}`}
+                      data-testid={`button-history-${row.ticker}`}
+                    >View History</button>
+                  ) : <span className="text-muted-foreground" title="A verified ticker is required for price history">—</span>}
+                </td>
               </tr>
             );
           })}
         </tbody>
       </table>
 
-      {/* Price info popup */}
-      {selectedRow && (
-        <PriceInfoDialog
-          open={!!selectedRow}
-          onClose={() => setSelectedRow(null)}
-          name={selectedRow.name}
-          ticker={selectedRow.ticker}
-          currentQ={currentQ}
-          colorClass={selectedRow.colorClass}
-          currentPctAllocation={selectedRow.currentPctAllocation}
-          priorPctAllocation={selectedRow.priorPctAllocation}
-          pctChangeShares={selectedRow.pctChangeShares}
-        />
-      )}
     </div>
-  );
-}
-
-// ─── Price info popup ─────────────────────────────────────────────────────────
-
-function activitySummary(
-  colorClass: string,
-  currentPct: number | null | undefined,
-  priorPct: number | null | undefined,
-  pctChangeShares: number | null | undefined,
-  currentQ: string,
-): { label: string; detail: string; kind: "new" | "increase" | "decrease" | "held" } {
-  const cur = currentPct != null ? `${currentPct.toFixed(2)}%` : null;
-  const prior = priorPct != null ? `${priorPct.toFixed(2)}%` : null;
-  const chg = pctChangeShares != null ? Math.abs(pctChangeShares).toFixed(2) : null;
-
-  if (colorClass === "new") {
-    return {
-      label: "New Position",
-      detail: cur ? `New ${cur} of the portfolio position in ${currentQ}` : `Opened in ${currentQ}`,
-      kind: "new",
-    };
-  }
-  if (colorClass === "increase") {
-    return {
-      label: "Increased",
-      detail: [
-        cur ? `Increased the ${cur} position` : "Increased position",
-        chg ? `by ${chg}%` : "",
-        `in ${currentQ}`,
-      ].filter(Boolean).join(" "),
-      kind: "increase",
-    };
-  }
-  if (colorClass === "decrease") {
-    return {
-      label: "Decreased",
-      detail: [
-        cur ? `Decreased the ${cur} position` : "Decreased position",
-        chg ? `by ${chg}%` : "",
-        `in ${currentQ}`,
-      ].filter(Boolean).join(" "),
-      kind: "decrease",
-    };
-  }
-  return {
-    label: "Held",
-    detail: cur ? `Held the ${cur} position — no change in ${currentQ}` : `No change in ${currentQ}`,
-    kind: "held",
-  };
-}
-
-const ACTIVITY_STYLES = {
-  new:      { icon: "✦", bg: "bg-green-50 dark:bg-green-950/40", text: "text-green-700 dark:text-green-400", label: "bg-green-100 dark:bg-green-900/60 text-green-800 dark:text-green-300" },
-  increase: { icon: "▲", bg: "bg-blue-50 dark:bg-blue-950/40",  text: "text-blue-700 dark:text-blue-400",  label: "bg-blue-100 dark:bg-blue-900/60 text-blue-800 dark:text-blue-300"   },
-  decrease: { icon: "▼", bg: "bg-red-50 dark:bg-red-950/40",    text: "text-red-700 dark:text-red-400",    label: "bg-red-100 dark:bg-red-900/60 text-red-800 dark:text-red-300"     },
-  held:     { icon: "●", bg: "bg-muted/50",                      text: "text-muted-foreground",             label: "bg-muted text-muted-foreground"                                     },
-};
-
-function PriceInfoDialog({
-  open,
-  onClose,
-  name,
-  ticker,
-  currentQ,
-  colorClass,
-  currentPctAllocation,
-  priorPctAllocation,
-  pctChangeShares,
-}: {
-  open: boolean;
-  onClose: () => void;
-  name: string;
-  ticker: string | null;
-  currentQ: string;
-  colorClass: string;
-  currentPctAllocation: number | null | undefined;
-  priorPctAllocation: number | null | undefined;
-  pctChangeShares: number | null | undefined;
-}) {
-  const enabled = open && !!ticker;
-
-  const { data, isLoading, isError } = useGet13fPriceInfo(
-    { ticker: ticker ?? "", quarter: currentQ },
-    {
-      query: {
-        queryKey: getGet13fPriceInfoQueryKey({ ticker: ticker ?? "", quarter: currentQ }),
-        enabled,
-        staleTime: 5 * 60 * 1000,
-      },
-    },
-  );
-
-  function fmtP(v: number | null | undefined): string {
-    if (v == null) return "—";
-    return `$${v.toFixed(2)}`;
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
-      <DialogContent className="max-w-xs sm:max-w-sm">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-base font-semibold">
-            <span className="truncate">{name}</span>
-            {ticker && (
-              <TickerOwnershipLink ticker={ticker} className="shrink-0 font-mono text-xs bg-muted px-1.5 py-0.5 rounded text-muted-foreground hover:text-primary hover:underline" />
-            )}
-          </DialogTitle>
-        </DialogHeader>
-
-        {/* Activity — always shown, derived from row data, no API call needed */}
-        {(() => {
-          const act = activitySummary(colorClass, currentPctAllocation, priorPctAllocation, pctChangeShares, currentQ);
-          const s = ACTIVITY_STYLES[act.kind];
-          return (
-            <div className={`rounded-lg px-3 py-2.5 ${s.bg}`}>
-              <p className="text-[11px] text-muted-foreground uppercase tracking-wide font-medium mb-1.5">
-                Activity during {currentQ}
-              </p>
-              <div className="flex items-center gap-2">
-                <span className={`shrink-0 text-[11px] font-bold px-1.5 py-0.5 rounded ${s.label}`}>
-                  {s.icon} {act.label}
-                </span>
-                <span className={`text-sm font-medium ${s.text}`}>
-                  {act.detail.replace(` in ${currentQ}`, "")}
-                </span>
-              </div>
-            </div>
-          );
-        })()}
-
-        {!ticker ? (
-          <p className="text-sm text-muted-foreground py-2 text-center">
-            Ticker not yet resolved — price data unavailable.
-          </p>
-        ) : isLoading ? (
-          <div className="space-y-3 pb-1">
-            <Skeleton className="h-9 w-28" />
-            <Skeleton className="h-4 w-52" />
-            <div className="grid grid-cols-2 gap-3 pt-1">
-              <Skeleton className="h-16 rounded-lg" />
-              <Skeleton className="h-16 rounded-lg" />
-            </div>
-          </div>
-        ) : isError ? (
-          <p className="text-sm text-destructive py-2 text-center">
-            Failed to load price data.
-          </p>
-        ) : data ? (
-          <div className="space-y-4 pb-1">
-            {/* Current price */}
-            <div>
-              <p className="text-[11px] text-muted-foreground uppercase tracking-wide font-medium mb-1">
-                Current Share Price ({ticker})
-              </p>
-              <p className="text-3xl font-bold tabular-nums tracking-tight">
-                {fmtP(data.currentPrice)}
-              </p>
-            </div>
-
-            {/* Quarterly range */}
-            <div>
-              <p className="text-[11px] text-muted-foreground uppercase tracking-wide font-medium mb-2">
-                Price Range ({ticker}) during {currentQ}
-              </p>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-lg border border-border bg-muted/30 px-3 py-2.5">
-                  <p className="text-[11px] text-muted-foreground font-medium mb-0.5">Low Price</p>
-                  <p className="text-xl font-semibold tabular-nums text-red-600 dark:text-red-400">
-                    {fmtP(data.quarterLow)}
-                  </p>
-                </div>
-                <div className="rounded-lg border border-border bg-muted/30 px-3 py-2.5">
-                  <p className="text-[11px] text-muted-foreground font-medium mb-0.5">High Price</p>
-                  <p className="text-xl font-semibold tabular-nums text-green-600 dark:text-green-400">
-                    {fmtP(data.quarterHigh)}
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        ) : null}
-      </DialogContent>
-    </Dialog>
   );
 }
 
@@ -719,10 +516,14 @@ function FundHoldingsView({
   cik,
   fundName,
   onBack,
+  historyTicker,
+  onHistory,
 }: {
   cik: string;
   fundName: string;
   onBack: () => void;
+  historyTicker: string | null;
+  onHistory: (ticker: string | null) => void;
 }) {
   const [quarterIndex, setQuarterIndex] = useState(0);
 
@@ -767,13 +568,17 @@ function FundHoldingsView({
     {
       query: {
         queryKey: getGet13fFundHoldingsQueryKey(cik, params),
-        enabled: !!cik && !!currentQ,
+        enabled: !!cik && !!currentQ && !historyTicker,
         staleTime: 5 * 60 * 1000,
       },
     },
   );
 
   const isLoading = quartersLoading || (holdingsLoading && !holdingsData);
+
+  if (historyTicker) {
+    return <FundTickerHistory cik={cik} ticker={historyTicker} onBack={() => onHistory(null)} />;
+  }
 
   return (
     <div className="space-y-4">
@@ -887,6 +692,7 @@ function FundHoldingsView({
           rows={holdingsData.holdings}
           currentQ={holdingsData.currentQ ?? currentQ ?? ""}
           priorQ={holdingsData.priorQ}
+          onHistory={onHistory}
         />
       ) : (
         <div className="rounded-xl border border-border bg-card py-20 text-center">
@@ -917,10 +723,8 @@ function FundHoldingsView({
 // ─── Fund list card ───────────────────────────────────────────────────────────
 
 function FundListCard({
-  activeSlug,
   onSelectFund,
 }: {
-  activeSlug?: string;
   onSelectFund: (fund: HedgeFund) => void;
 }) {
   const { data, isLoading, isError } = useList13fFunds({
@@ -933,12 +737,6 @@ function FundListCard({
   });
 
   const funds = data?.funds ?? [];
-
-  useEffect(() => {
-    if (!activeSlug || !data) return;
-    const matchedFund = data.funds.find((fund) => fund.slug === activeSlug);
-    if (matchedFund) onSelectFund(matchedFund);
-  }, [activeSlug, data, onSelectFund]);
 
   return (
     <div className="rounded-xl border border-border bg-card p-4">
@@ -995,7 +793,7 @@ function FundListCard({
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function ThirteenFInsights() {
-  const { data: trackedFunds } = useList13fFunds({
+  const { data: trackedFunds, isLoading: fundsLoading, isError: fundsError, refetch: retryFunds } = useList13fFunds({
     query: { queryKey: getList13fFundsQueryKey(), refetchInterval: 60_000 },
   });
   const [, setLocation] = useLocation();
@@ -1003,20 +801,12 @@ export default function ThirteenFInsights() {
   const requestedView = new URLSearchParams(search).get("view") ?? "activity";
   const activeView = ["activity", "bets", "buys", "sells", "stats", "portfolio"].includes(requestedView) ? requestedView : "activity";
   const { slug } = useParams<{ slug?: string }>();
-  const [selectedFund, setSelectedFund] = useState<HedgeFund | null>(null);
-
-  // Keep the displayed fund in sync when users navigate with browser back/forward
-  // or paste a different fund URL into the address bar.
-  useEffect(() => {
-    if (!slug) {
-      setSelectedFund(null);
-    } else if (selectedFund?.slug !== slug) {
-      setSelectedFund(null);
-    }
-  }, [slug, selectedFund?.slug]);
+  // Derive the displayed fund from the current route, including client-side
+  // ownership links and browser back/forward. No competing selection effects.
+  const selectedFund = trackedFunds?.funds.find(fund => fund.slug === slug);
+  const historyTicker = new URLSearchParams(search).get("history");
 
   const handleSelectFund = (fund: HedgeFund) => {
-    setSelectedFund(fund);
     setLocation(`/13f/${fund.slug}`);
   };
 
@@ -1116,16 +906,21 @@ export default function ThirteenFInsights() {
             <TabsContent value="activity" className="mt-0">
               {selectedFund ? (
                 <FundHoldingsView
+                  key={selectedFund.cik}
                   cik={selectedFund.cik}
                   fundName={selectedFund.name}
-                  onBack={() => {
-                    setSelectedFund(null);
-                    setLocation("/13f");
-                  }}
+                  onBack={() => setLocation("/13f")}
+                  historyTicker={historyTicker}
+                  onHistory={(ticker) => setLocation(`/13f/${selectedFund.slug}${ticker ? `?history=${encodeURIComponent(ticker)}` : ""}`)}
                 />
+              ) : slug ? (
+                fundsLoading ? <Skeleton className="h-48 w-full" /> : (
+                  <div className="rounded-xl border border-border p-6 text-sm">
+                    {fundsError ? <>Could not load the selected fund. <button onClick={() => retryFunds()} className="text-primary underline">Retry</button></> : <>Fund not found. <Link href="/13f" className="text-primary underline">View all funds</Link></>}
+                  </div>
+                )
               ) : (
                 <FundListCard
-                  activeSlug={slug}
                   onSelectFund={handleSelectFund}
                 />
               )}

@@ -2028,6 +2028,56 @@ export const Get13fTickerOwnershipResponse = zod.object({
 });
 
 /**
+ * @summary Quarterly reported position and price history for one fund and ticker
+ */
+export const get13fFundTickerHistoryPathCikRegExp = new RegExp("^[0-9]{1,10}$");
+export const get13fFundTickerHistoryPathTickerMax = 32;
+
+export const Get13fFundTickerHistoryParams = zod.object({
+  cik: zod.coerce.string().regex(get13fFundTickerHistoryPathCikRegExp),
+  ticker: zod.coerce.string().min(1).max(get13fFundTickerHistoryPathTickerMax),
+});
+
+export const Get13fFundTickerHistoryResponse = zod.object({
+  cik: zod.string(),
+  fundName: zod.string(),
+  ticker: zod.string(),
+  currentPrice: zod.number().nullable(),
+  currency: zod.string().nullable(),
+  warnings: zod.array(zod.string()),
+  quarters: zod.array(
+    zod.object({
+      quarter: zod.string(),
+      reportDate: zod.string(),
+      filingDate: zod.string(),
+      shares: zod.number().nullable(),
+      sharesChange: zod.number().nullable(),
+      sharesChangePct: zod.number().nullable(),
+      marketValue: zod
+        .number()
+        .nullable()
+        .describe("Reported market value in USD"),
+      allocationPct: zod.number().nullable(),
+      activity: zod.enum([
+        "buy",
+        "increase",
+        "decrease",
+        "sell",
+        "unchanged",
+        "not-held",
+        "unavailable",
+      ]),
+      low: zod.number().nullable(),
+      high: zod.number().nullable(),
+      priceChangePct: zod
+        .number()
+        .nullable()
+        .describe("Close-to-prior-quarter-close price return"),
+    }),
+  ),
+});
+
+/**
  * @summary List all tracked hedge funds
  */
 export const List13fFundsResponse = zod.object({

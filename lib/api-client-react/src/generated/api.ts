@@ -57,6 +57,7 @@ import type {
   StockModels,
   StockPriceInfo,
   StockQuote,
+  ThirteenFFundTickerHistory,
   ThirteenFHoldingsResponse,
   ThirteenFQuartersResponse,
   ThirteenFSummary,
@@ -3557,6 +3558,108 @@ export function useGet13fTickerOwnership<
   },
 ): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGet13fTickerOwnershipQueryOptions(ticker, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Quarterly reported position and price history for one fund and ticker
+ */
+export const getGet13fFundTickerHistoryUrl = (cik: string, ticker: string) => {
+  return `/api/13f/funds/${cik}/tickers/${ticker}/history`;
+};
+
+export const get13fFundTickerHistory = async (
+  cik: string,
+  ticker: string,
+  options?: RequestInit,
+): Promise<ThirteenFFundTickerHistory> => {
+  return customFetch<ThirteenFFundTickerHistory>(
+    getGet13fFundTickerHistoryUrl(cik, ticker),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGet13fFundTickerHistoryQueryKey = (
+  cik: string,
+  ticker: string,
+) => {
+  return [`/api/13f/funds/${cik}/tickers/${ticker}/history`] as const;
+};
+
+export const getGet13fFundTickerHistoryQueryOptions = <
+  TData = Awaited<ReturnType<typeof get13fFundTickerHistory>>,
+  TError = ErrorType<void>,
+>(
+  cik: string,
+  ticker: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof get13fFundTickerHistory>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGet13fFundTickerHistoryQueryKey(cik, ticker);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof get13fFundTickerHistory>>
+  > = ({ signal }) =>
+    get13fFundTickerHistory(cik, ticker, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!(cik && ticker),
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof get13fFundTickerHistory>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type Get13fFundTickerHistoryQueryResult = NonNullable<
+  Awaited<ReturnType<typeof get13fFundTickerHistory>>
+>;
+export type Get13fFundTickerHistoryQueryError = ErrorType<void>;
+
+/**
+ * @summary Quarterly reported position and price history for one fund and ticker
+ */
+
+export function useGet13fFundTickerHistory<
+  TData = Awaited<ReturnType<typeof get13fFundTickerHistory>>,
+  TError = ErrorType<void>,
+>(
+  cik: string,
+  ticker: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof get13fFundTickerHistory>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGet13fFundTickerHistoryQueryOptions(
+    cik,
+    ticker,
+    options,
+  );
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

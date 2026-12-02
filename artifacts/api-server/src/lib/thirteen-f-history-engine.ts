@@ -1,0 +1,58 @@
+import type { ThirteenFFundTickerQuarter } from "@workspace/api-zod";
+import { canonicalTicker, precedingQuarter, type SummaryFiling } from "./thirteen-f-summary-engine";
+import { MISCELLANEOUS_CUSIP } from "./thirteen-f-retention";
+
+export type HistoryPrice = { date: string; high: number | null; low: number | null; close: number | null };
+const finite = (v: number | null): v is number => v !== null && Number.isFinite(v);
+
+/** All filing values are USD. Never interpret an unidentified retained tail as zero holdings. */
+export function buildFundTickerHistory(filings: SummaryFiling[], ticker: string, prices: HistoryPrice[]): ThirteenFFundTickerQuarter[] {
+  const latest = new Map<string, SummaryFiling>();
+  for (const f of filings) {
+    const old = latest.get(f.reportDate);
+    if (!old || f.filingDate > old.filingDate || (f.filingDate === old.filingDate && f.id > old.id)) latest.set(f.reportDate, f);
+  }
+  const snapshot = (f: SummaryFiling | undefined) => {
+    if (!f) return null;
+    const matched = f.holdings.filter(h => h.cusip !== MISCELLANEOUS_CUSIP && canonicalTicker(h.ticker) === ticker);
+    if (!matched.length && f.holdings.some(h => h.cusip === MISCELLANEOUS_CUSIP)) return null;
+    return {
+      shares: matched.reduce((n, h) => n + h.shares, 0),
+      value: matched.reduce((n, h) => n + h.marketValue, 0),
+    };
+  };
+  const sortedPrices = [...prices].sort((a, b) => a.date.localeCompare(b.date));
+  return [...latest.values()].sort((a, b) => b.reportDate.localeCompare(a.reportDate)).map(f => {
+    const previousDate = precedingQuarter(f.reportDate);
+    const start = new Date(`${previousDate}T00:00:00Z`);
+    start.setUTCDate(start.getUTCDate() + 1);
+    const startDate = start.toISOString().slice(0, 10);
+    const current = snapshot(f), prior = snapshot(latest.get(previousDate));
+    const sharesChange = current && prior ? current.shares - prior.shares : null;
+    const activity: ThirteenFFundTickerQuarter["activity"] = sharesChange === null ? "unavailable"
+      : sharesChange > 0 ? (prior!.shares > 0 ? "increase" : "buy")
+      : sharesChange < 0 ? (current!.shares > 0 ? "decrease" : "sell")
+      : current!.shares > 0 ? "unchanged" : "not-held";
+    const quotes = sortedPrices.filter(p => p.date >= startDate && p.date <= f.reportDate);
+    const highs = quotes.map(p => p.high).filter(finite), lows = quotes.map(p => p.low).filter(finite);
+    const closes = sortedPrices.filter(p => finite(p.close));
+    const before = closes.filter(p => p.date <= previousDate).at(-1);
+    const end = quotes.filter(p => finite(p.close)).at(-1);
+    const near = (a: string, b: string) => (Date.parse(a) - Date.parse(b)) / 86400000 <= 7;
+    const completeRange = quotes.length > 0 && near(quotes[0]!.date, startDate) && near(f.reportDate, quotes.at(-1)!.date);
+    return {
+      quarter: `Q${Math.ceil(Number(f.reportDate.slice(5, 7)) / 3)} ${f.reportDate.slice(0, 4)}`,
+      reportDate: f.reportDate, filingDate: f.filingDate,
+      shares: current?.shares ?? null,
+      sharesChange,
+      sharesChangePct: sharesChange !== null && prior && prior.shares > 0 ? sharesChange / prior.shares * 100 : null,
+      marketValue: current?.value ?? null,
+      allocationPct: current && f.totalValue > 0 ? current.value / f.totalValue * 100 : null,
+      activity,
+      low: completeRange && lows.length ? Math.min(...lows) : null,
+      high: completeRange && highs.length ? Math.max(...highs) : null,
+      priceChangePct: before && end && before.close! > 0 && near(previousDate, before.date) && near(f.reportDate, end.date)
+        ? (end.close! / before.close! - 1) * 100 : null,
+    };
+  });
+}

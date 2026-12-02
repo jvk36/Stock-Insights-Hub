@@ -926,6 +926,34 @@ paths:
         "500":
           description: Ownership data could not be loaded
 
+  /13f/funds/{cik}/tickers/{ticker}/history:
+    get:
+      operationId: get13fFundTickerHistory
+      tags: [thirteenf]
+      summary: Quarterly reported position and price history for one fund and ticker
+      parameters:
+        - in: path
+          name: cik
+          required: true
+          schema: { type: string, pattern: '^[0-9]{1,10}$' }
+        - in: path
+          name: ticker
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 32 }
+      responses:
+        "200":
+          description: Available filing quarters, newest first; unknown comparisons remain null
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThirteenFFundTickerHistory"
+        "400":
+          description: Invalid ticker or fund
+        "404":
+          description: Fund not found
+        "500":
+          description: History could not be loaded
+
   /13f/funds:
     get:
       operationId: list13fFunds
@@ -3385,6 +3413,37 @@ components:
         - cik
         - name
         - slug
+
+    ThirteenFFundTickerHistory:
+      type: object
+      required: [cik, fundName, ticker, currentPrice, currency, warnings, quarters]
+      properties:
+        cik: { type: string }
+        fundName: { type: string }
+        ticker: { type: string }
+        currentPrice: { type: ["number", "null"] }
+        currency: { type: ["string", "null"] }
+        warnings: { type: array, items: { type: string } }
+        quarters:
+          type: array
+          items:
+            $ref: "#/components/schemas/ThirteenFFundTickerQuarter"
+    ThirteenFFundTickerQuarter:
+      type: object
+      required: [quarter, reportDate, filingDate, shares, sharesChange, sharesChangePct, marketValue, allocationPct, activity, low, high, priceChangePct]
+      properties:
+        quarter: { type: string }
+        reportDate: { type: string }
+        filingDate: { type: string }
+        shares: { type: ["number", "null"] }
+        sharesChange: { type: ["number", "null"] }
+        sharesChangePct: { type: ["number", "null"] }
+        marketValue: { type: ["number", "null"], description: Reported market value in USD }
+        allocationPct: { type: ["number", "null"] }
+        activity: { type: string, enum: [buy, increase, decrease, sell, unchanged, not-held, unavailable] }
+        low: { type: ["number", "null"] }
+        high: { type: ["number", "null"] }
+        priceChangePct: { type: ["number", "null"], description: Close-to-prior-quarter-close price return, not a fund execution return }
 
     ThirteenFSummaryPosition:
       type: object

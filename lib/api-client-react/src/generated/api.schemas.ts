@@ -1543,6 +1543,60 @@ export interface HedgeFund {
   latestReportedQuarter?: string | null;
 }
 
+export type ThirteenFFundTickerQuarterActivity =
+  (typeof ThirteenFFundTickerQuarterActivity)[keyof typeof ThirteenFFundTickerQuarterActivity];
+
+export const ThirteenFFundTickerQuarterActivity = {
+  buy: "buy",
+  increase: "increase",
+  decrease: "decrease",
+  sell: "sell",
+  unchanged: "unchanged",
+  "not-held": "not-held",
+  unavailable: "unavailable",
+} as const;
+
+export interface ThirteenFFundTickerQuarter {
+  quarter: string;
+  reportDate: string;
+  filingDate: string;
+  /** @nullable */
+  shares: number | null;
+  /** @nullable */
+  sharesChange: number | null;
+  /** @nullable */
+  sharesChangePct: number | null;
+  /**
+   * Reported market value in USD
+   * @nullable
+   */
+  marketValue: number | null;
+  /** @nullable */
+  allocationPct: number | null;
+  activity: ThirteenFFundTickerQuarterActivity;
+  /** @nullable */
+  low: number | null;
+  /** @nullable */
+  high: number | null;
+  /**
+   * Close-to-prior-quarter-close price return
+   * @nullable
+   */
+  priceChangePct: number | null;
+}
+
+export interface ThirteenFFundTickerHistory {
+  cik: string;
+  fundName: string;
+  ticker: string;
+  /** @nullable */
+  currentPrice: number | null;
+  /** @nullable */
+  currency: string | null;
+  warnings: string[];
+  quarters: ThirteenFFundTickerQuarter[];
+}
+
 export type ThirteenFSummaryPositionActivity =
   (typeof ThirteenFSummaryPositionActivity)[keyof typeof ThirteenFSummaryPositionActivity];
 

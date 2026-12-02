@@ -4,6 +4,8 @@ import { db } from "@workspace/db";
 import YahooFinance from "yahoo-finance2";
 import { get13fSummary, get13fTickerOwnership } from "../lib/thirteen-f-summary-service";
 import { canonicalTicker } from "../lib/thirteen-f-summary-engine";
+import { getFundTickerHistory } from "../lib/thirteen-f-history-service";
+import { Get13fFundTickerHistoryParams, Get13fFundTickerHistoryResponse } from "@workspace/api-zod";
 import { project13fHoldings } from "../lib/cusip-resolution-policy";
 import { loadTickerMappings } from "../lib/cusip-ticker-store";
 import { Get13fSummaryResponse, Get13fTickerOwnershipParams, Get13fTickerOwnershipResponse } from "@workspace/api-zod";
@@ -15,6 +17,23 @@ import {
 } from "@workspace/db";
 
 const router = Router();
+
+router.get("/13f/funds/:cik/tickers/:ticker/history", async (req, res): Promise<void> => {
+  const params = Get13fFundTickerHistoryParams.safeParse(req.params);
+  const ticker = params.success ? canonicalTicker(params.data.ticker) : null;
+  if (!params.success || !ticker || !/^[A-Z0-9^][A-Z0-9.^=_-]{0,31}$/.test(ticker)) {
+    res.status(400).json({ error: "Enter a valid fund and ticker." });
+    return;
+  }
+  try {
+    const data = await getFundTickerHistory(params.data.cik, ticker);
+    if (!data) { res.status(404).json({ error: "Fund not found" }); return; }
+    res.json(Get13fFundTickerHistoryResponse.parse(data));
+  } catch (err) {
+    req.log.error({ err, ticker }, "Failed to load fund ticker history");
+    res.status(500).json({ error: "Failed to load fund ticker history" });
+  }
+});
 
 router.get("/13f/tickers/:ticker", async (req, res): Promise<void> => {
   const params = Get13fTickerOwnershipParams.safeParse(req.params);

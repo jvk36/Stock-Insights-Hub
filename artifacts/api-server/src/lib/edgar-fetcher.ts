@@ -17,7 +17,8 @@ import {
 } from "@workspace/db";
 import { logger } from "./logger";
 import { resolveStoredCusips, syncTickerMappings } from "./cusip-ticker-store";
-import { VERIFIED_CUSIP_TICKERS } from "./cusip-resolution-policy";
+import { is13fRights, VERIFIED_CUSIP_TICKERS } from "./cusip-resolution-policy";
+import { parseInfoTable, type RawHolding } from "./thirteen-f-parser";
 import { MISCELLANEOUS_CUSIP, TOP_100_FUND_CIKS, reportedValueMultiplier, retainTopPositions, tenYearReportCutoff } from "./thirteen-f-retention";
 
 // Hardcoded overrides for CUSIPs whose SEC names are too ambiguous to search reliably
@@ -1380,58 +1381,6 @@ async function auditLatestSuspectTickers(): Promise<void> {
 
 // ─── EDGAR XML parsing ────────────────────────────────────────────────────────
 
-interface RawHolding {
-  name: string;
-  cusip: string;
-  marketValueThousands: number;
-  shares: number;
-}
-
-function parseInfoTable(xml: string, valueMultiplier?: number): { holdings: RawHolding[]; computedTotalThousands: number } {
-  // Strip namespace prefixes so cheerio selectors work uniformly
-  // e.g. <ns1:infoTable> → <infoTable>, </ns1:nameOfIssuer> → </nameOfIssuer>
-  const cleanXml = xml.replace(/<(\/?)\s*\w+:/g, "<$1");
-  const $ = cheerio.load(cleanXml, { xmlMode: true });
-  const byName = new Map<string, RawHolding>();
-
-  $("infoTable").each((_, el) => {
-    const shPrn  = $(el).find("sshPrnamtType").text().trim().toUpperCase();
-    const putCall = $(el).find("putCall").text().trim();
-    if (shPrn !== "SH" || putCall !== "") return;
-
-    const name   = $(el).find("nameOfIssuer").text().trim();
-    const cusip  = $(el).find("cusip").text().trim();
-    const value  = parseInt($(el).find("value").text().trim() || "0", 10) * (valueMultiplier ?? 1);
-    const shares = parseInt($(el).find("sshPrnamt").text().trim() || "0", 10);
-    if (!name || !cusip) return;
-
-    const existing = byName.get(name);
-    if (existing) {
-      existing.marketValueThousands += value;
-      existing.shares += shares;
-    } else {
-      byName.set(name, { name, cusip, marketValueThousands: value, shares });
-    }
-  });
-
-  const holdings = [...byName.values()];
-  if (valueMultiplier !== undefined) {
-    for (const holding of holdings) holding.marketValueThousands = Math.round(holding.marketValueThousands);
-  }
-  let computedTotalThousands = holdings.reduce((s, h) => s + h.marketValueThousands, 0);
-
-  // Auto-detect dollar vs thousands units.
-  // The 13F spec mandates thousands, but some filers (e.g. Himalaya) report raw dollars.
-  // Heuristic: if the average per-holding value exceeds $10B (10,000,000 in thousands)
-  // the filing used dollar units — divide every value by 1,000 to normalise.
-  if (valueMultiplier === undefined && holdings.length > 0 && computedTotalThousands / holdings.length > 10_000_000) {
-    for (const h of holdings) h.marketValueThousands = Math.round(h.marketValueThousands / 1000);
-    computedTotalThousands = Math.round(computedTotalThousands / 1000);
-  }
-
-  return { holdings, computedTotalThousands };
-}
-
 function parsePrimaryDocTotal(xml: string): number | null {
   const $ = cheerio.load(xml, { xmlMode: true });
   const t = parseInt($("tableValueTotal").first().text().trim(), 10);
@@ -1774,7 +1723,7 @@ async function processFiling(
 
   const retained = limited ? retainTopPositions(holdings) : { positions: holdings, miscellaneous: null };
   // Never resolve discarded positions or the synthetic summary as securities.
-  const tickerMap = await resolveCusips(new Map(retained.positions.map((h) => [h.cusip, h.name])));
+  const tickerMap = await resolveCusips(new Map(retained.positions.filter(h => !is13fRights(h)).map((h) => [h.cusip, h.name])));
 
   await db.transaction(async (tx) => {
     const [filing] = await tx
@@ -1798,7 +1747,7 @@ async function processFiling(
     const holdingRows = [...retained.positions, ...(retained.miscellaneous ? [retained.miscellaneous] : [])].map((h) => ({
       filingId: filing.id,
       name: h.name,
-      ticker: h.cusip === MISCELLANEOUS_CUSIP ? null : tickerMap.get(h.cusip) ?? null,
+      ticker: h.cusip === MISCELLANEOUS_CUSIP || is13fRights(h) ? null : tickerMap.get(h.cusip) ?? null,
       cusip: h.cusip,
       marketValueThousands: h.marketValueThousands,
       shares: h.shares,
@@ -1944,6 +1893,24 @@ const TRACKED_FUNDS = [
   { cik: "1657335", name: "Oakcliff Capital", slug: "oakcliff-capital", proprietor: null },
 ];
 
+/** Idempotently re-read the one known issuer-name merge from its SEC source.
+ * Never invent a split of the stored aggregate or change unrelated filings. */
+async function repairMergedSeaportFiling(): Promise<void> {
+  const result = await db.execute(sql`
+    SELECT DISTINCT f.accession_number, f.report_date, f.filing_date
+    FROM sec_13f_filings f JOIN sec_13f_holdings h ON h.filing_id = f.id
+    WHERE f.fund_cik = '1336528'
+      AND f.accession_number = '0001172661-24-005218'
+      AND h.name = 'SEAPORT ENTMT GROUP INC' AND h.cusip = '812215101'
+  `);
+  for (const f of result.rows as { accession_number: string; report_date: string; filing_date: string }[]) {
+    await processFiling("1336528", {
+      accessionNumber: f.accession_number, reportDate: f.report_date, filingDate: f.filing_date,
+    });
+    logger.info({ accession: f.accession_number }, "Re-imported separate Seaport common shares and rights from SEC filing");
+  }
+}
+
 export async function initEdgarFetcher(): Promise<void> {
   // Upsert all tracked funds into the DB (name/slug may change but CIK is stable)
   for (const fund of TRACKED_FUNDS) {
@@ -1960,6 +1927,9 @@ export async function initEdgarFetcher(): Promise<void> {
   // historical import queue. No holdings, shares or values are removed.
   await resolveCusips(new Map(Object.keys(VERIFIED_CUSIP_TICKERS).map(c => [c, ""])));
   await syncTickerMappings({ cusips: Object.keys(VERIFIED_CUSIP_TICKERS) });
+  repairMergedSeaportFiling().catch(err =>
+    logger.error({ err }, "Seaport common/rights source repair failed; existing filing preserved"),
+  );
   auditLatestSuspectTickers().catch(err =>
     logger.error({ err }, "Latest-quarter ticker audit failed; original holdings preserved"),
   );

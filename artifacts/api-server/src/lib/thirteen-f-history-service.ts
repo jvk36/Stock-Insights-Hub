@@ -60,7 +60,7 @@ export async function getFundTickerHistory(cik: string, ticker: string): Promise
       // Preserve exact constituents: an unrelated unresolved security is not
       // evidence that the requested ticker might be hidden in Miscellaneous.
       holdings: (grouped.get(f.id) ?? []).map(h => ({
-        name: h.name, ticker: resolved13fTicker(h.cusip, h.ticker, mappings),
+        name: h.name, ticker: resolved13fTicker(h.cusip, h.ticker, mappings, h.name),
         cusip: h.cusip, shares: h.shares, marketValue: h.marketValueThousands * 1000,
       })),
     })) };

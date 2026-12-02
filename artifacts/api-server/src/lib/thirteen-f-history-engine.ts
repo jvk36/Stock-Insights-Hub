@@ -1,6 +1,7 @@
 import type { ThirteenFFundTickerQuarter } from "@workspace/api-zod";
 import { canonicalTicker, precedingQuarter, type SummaryFiling } from "./thirteen-f-summary-engine";
 import { MISCELLANEOUS_CUSIP } from "./thirteen-f-retention";
+import { is13fRights } from "./cusip-resolution-policy";
 
 export type HistoryPrice = { date: string; high: number | null; low: number | null; close: number | null };
 const finite = (v: number | null): v is number => v !== null && Number.isFinite(v);
@@ -26,17 +27,17 @@ export function buildFundTickerHistory(filings: SummaryFiling[], ticker: string,
   const knownCusips = new Set(security.cusips);
   for (const f of latest.values()) {
     for (const h of f.holdings) {
-      if (h.cusip !== MISCELLANEOUS_CUSIP && security.tickers.includes(canonicalTicker(h.ticker) ?? "")) {
+      if (h.cusip !== MISCELLANEOUS_CUSIP && !is13fRights(h) && security.tickers.includes(canonicalTicker(h.ticker) ?? "")) {
         knownCusips.add(h.cusip);
       }
     }
   }
   const snapshot = (f: SummaryFiling | undefined) => {
     if (!f) return null;
-    const matched = f.holdings.filter(h => h.cusip !== MISCELLANEOUS_CUSIP
+    const matched = f.holdings.filter(h => h.cusip !== MISCELLANEOUS_CUSIP && !is13fRights(h)
       && (security.tickers.includes(canonicalTicker(h.ticker) ?? "") || knownCusips.has(h.cusip)));
     if (!matched.length && f.holdings.some(h => h.cusip === MISCELLANEOUS_CUSIP)) return null;
-    if (!matched.length && !knownCusips.size && f.holdings.some(h => !canonicalTicker(h.ticker))) return null;
+    if (!matched.length && !knownCusips.size && f.holdings.some(h => !is13fRights(h) && !canonicalTicker(h.ticker))) return null;
     return {
       shares: matched.reduce((n, h) => n + h.shares, 0),
       value: matched.reduce((n, h) => n + h.marketValue, 0),

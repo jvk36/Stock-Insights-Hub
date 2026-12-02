@@ -7,7 +7,13 @@ export const VERIFIED_CUSIP_TICKERS: Record<string, string> = {
   "922042742": "VT",
   "921943858": "VEA",
   "19762B202": "XCEM",
+  "812215200": "SEG", // Seaport common stock; distinct from its subscription rights.
 };
+/** Class identity comes from the filing, never an issuer-name guess. */
+export function is13fRights(holding: { cusip: string; name: string }): boolean {
+  const cusip = holding.cusip.trim().toUpperCase();
+  return cusip === "812215101" || holding.name.endsWith(` (Rights:${cusip})`);
+}
 export const FIGI_MATCHED = "openfigi_us_v1";
 // Retry old negative results: v1 incorrectly queried CINS as ID_CUSIP.
 export const FIGI_UNMATCHED = "openfigi_no_match_v2";
@@ -39,8 +45,9 @@ export function isTrustedMapping(mapping: TickerMapping): boolean {
 /** Resolve identity without grouping or dropping constituents. Strategy
  * comparisons must retain unmatched shares and values to avoid fictitious buys.
  */
-export function resolved13fTicker(cusip: string, storedTicker: string | null, mappings: Map<string, TickerMapping>): string | null {
+export function resolved13fTicker(cusip: string, storedTicker: string | null, mappings: Map<string, TickerMapping>, name = ""): string | null {
   const key = cusip.trim().toUpperCase();
+  if (is13fRights({ cusip: key, name })) return null;
   const mapping = mappings.get(key);
   return VERIFIED_CUSIP_TICKERS[key] ?? (mapping && isTrustedMapping(mapping)
     ? mapping.ticker : isTerminalUnmatched(mapping) ? null : usTicker(storedTicker));
@@ -78,14 +85,14 @@ export function project13fHoldings<T extends Position>(rows: T[], mappings: Map<
     const cusip = raw.cusip.trim().toUpperCase();
     const mapping = mappings.get(cusip);
     const verified = VERIFIED_CUSIP_TICKERS[cusip];
-    if (cusip === MISCELLANEOUS_CUSIP || (!verified && isTerminalUnmatched(mapping))) {
+    if (cusip === MISCELLANEOUS_CUSIP || is13fRights(raw) || (!verified && isTerminalUnmatched(mapping))) {
       if (!misc) misc = { ...raw, name: "Miscellaneous", cusip: MISCELLANEOUS_CUSIP, ticker: null, shares: 0 };
       else misc.marketValueThousands += raw.marketValueThousands;
       continue;
     }
     // Curated historical mappings remain authoritative, including legitimate
     // non-US listings. Unverified Yahoo suffixes do not become tradable symbols.
-    const ticker = resolved13fTicker(cusip, raw.ticker, mappings);
+    const ticker = resolved13fTicker(cusip, raw.ticker, mappings, raw.name);
     kept.push({ ...raw, ticker });
   }
   if (misc) kept.push(misc);

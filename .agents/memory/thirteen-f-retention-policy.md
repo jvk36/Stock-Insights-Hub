@@ -38,3 +38,9 @@ Determine single-ticker history from preserved individual CUSIP records, not an 
 **Why:** An unrelated unresolved position caused Pershing Square's META absence to become unknown for Q3 2024 and the following comparison. Known target identities allow distinguishing absence from genuinely unidentified retained tails.
 
 **How to apply:** Reuse exact ticker/CUSIP evidence across available filings. An absent current position is “Not Held” even if the preceding quarter is unknown; keep trade changes unknown in that case. Actual stored aggregate tails without constituent identities must remain uncertain, and confirmed exits must still say “Sold out.”
+
+Keep subscription rights separate from common stock before aggregating holdings by issuer. The user wants rights under Miscellaneous, with common shares shown normally.
+
+**Why:** Both can use `SH` and the same issuer name in a 13F. Merging them first can attach the rights' identifier to combined shares, hide the common stock and manufacture false “Not Held” history.
+
+**How to apply:** Use the filed security class and exact CUSIP, preserve rights as separate raw constituents and exclude them from common-stock history. Repair an already merged position by re-reading its original filing, never by guessing how to divide the aggregate. Do not undo deliberate comparable common-share aggregation such as GOOG/GOOGL.

@@ -5,8 +5,17 @@ import { MISCELLANEOUS_CUSIP } from "./thirteen-f-retention";
 export type HistoryPrice = { date: string; high: number | null; low: number | null; close: number | null };
 const finite = (v: number | null): v is number => v !== null && Number.isFinite(v);
 
+/** Verified, comparable share classes only; never group by generic issuer names. */
+export function fundHistorySecurity(ticker: string) {
+  const symbol = canonicalTicker(ticker);
+  return symbol === "GOOG" || symbol === "GOOGL"
+    ? { tickers: ["GOOG", "GOOGL"], cusips: ["02079K107", "02079K305"] }
+    : { tickers: symbol ? [symbol] : [], cusips: [] as string[] };
+}
+
 /** All filing values are USD. Never interpret an unidentified retained tail as zero holdings. */
 export function buildFundTickerHistory(filings: SummaryFiling[], ticker: string, prices: HistoryPrice[]): ThirteenFFundTickerQuarter[] {
+  const security = fundHistorySecurity(ticker);
   const latest = new Map<string, SummaryFiling>();
   for (const f of filings) {
     const old = latest.get(f.reportDate);
@@ -14,7 +23,8 @@ export function buildFundTickerHistory(filings: SummaryFiling[], ticker: string,
   }
   const snapshot = (f: SummaryFiling | undefined) => {
     if (!f) return null;
-    const matched = f.holdings.filter(h => h.cusip !== MISCELLANEOUS_CUSIP && canonicalTicker(h.ticker) === ticker);
+    const matched = f.holdings.filter(h => h.cusip !== MISCELLANEOUS_CUSIP
+      && (security.tickers.includes(canonicalTicker(h.ticker) ?? "") || security.cusips.includes(h.cusip)));
     if (!matched.length && f.holdings.some(h => h.cusip === MISCELLANEOUS_CUSIP)) return null;
     return {
       shares: matched.reduce((n, h) => n + h.shares, 0),

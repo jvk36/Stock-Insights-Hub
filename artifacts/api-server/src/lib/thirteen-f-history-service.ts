@@ -7,7 +7,7 @@ import { precedingQuarter } from "./thirteen-f-summary-engine";
 import { tenYearReportCutoff } from "./thirteen-f-retention";
 import { loadTickerMappings } from "./cusip-ticker-store";
 import { project13fHoldings } from "./cusip-resolution-policy";
-import { buildFundTickerHistory, type HistoryPrice } from "./thirteen-f-history-engine";
+import { buildFundTickerHistory, fundHistorySecurity, type HistoryPrice } from "./thirteen-f-history-engine";
 import { logger } from "./logger";
 
 const yf = new YahooFinance({ suppressNotices: ["yahooSurvey"] });
@@ -65,6 +65,9 @@ export async function getFundTickerHistory(cik: string, ticker: string): Promise
   if (!snapshot) return null;
   const { fund, filings } = snapshot;
   const warnings: string[] = [];
+  if (fundHistorySecurity(ticker).tickers.length > 1) {
+    warnings.push(`Position totals combine Alphabet Class A (GOOGL) and Class C (GOOG). Current price, quarterly highs/lows and price returns use ${ticker} only.`);
+  }
   const firstDate = filings.at(-1)?.reportDate;
   const [history, quote] = await Promise.allSettled([
     firstDate ? loadPrices(ticker, precedingQuarter(firstDate)) : Promise.resolve({ prices: [] as HistoryPrice[], currency: null }),

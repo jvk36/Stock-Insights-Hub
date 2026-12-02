@@ -90,3 +90,47 @@ test("Berkshire share-class aliases match without merging A and B shares", () =>
   assert.equal(row.shares, 2);
   assert.equal(row.marketValue, 1500);
 });
+
+test("Alphabet history follows a GOOG to GOOGL switch without a false exit or new buy", () => {
+  const prior = filing("2026-03-31", 0), current = filing("2026-06-30", 0);
+  prior.holdings.push({ name: "ALPHABET INC", ticker: "GOOG", cusip: "02079K107", shares: 100, marketValue: 1000 });
+  current.holdings.push({ name: "ALPHABET INC", ticker: "GOOGL", cusip: "02079K305", shares: 120, marketValue: 1500 });
+  for (const ticker of ["GOOG", "GOOGL"]) {
+    const [row, previous] = buildFundTickerHistory([prior, current], ticker, []);
+    assert.equal(previous.shares, 100);
+    assert.equal(row.shares, 120);
+    assert.equal(row.sharesChange, 20);
+    assert.equal(row.sharesChangePct, 20);
+    assert.equal(row.marketValue, 1500);
+    assert.equal(row.allocationPct, 15);
+    assert.equal(row.activity, "increase");
+  }
+});
+
+test("Alphabet history sums both classes before calculating activity and excludes unrelated names", () => {
+  const prior = filing("2026-03-31", 0), current = filing("2026-06-30", 0);
+  for (const [f, a, c] of [[prior, 100, 200], [current, 200, 100]] as const) {
+    f.holdings.push(
+      { name: "ALPHABET INC", ticker: "GOOGL", cusip: "02079K305", shares: a, marketValue: a * 10 },
+      { name: "ALPHABET INC", ticker: "GOOG", cusip: "02079K107", shares: c, marketValue: c * 12 },
+      { name: "ALPHABET INC", ticker: "UNRELATED", cusip: "UNKNOWN", shares: 900, marketValue: 9000 },
+    );
+  }
+  const [row] = buildFundTickerHistory([prior, current], "GOOGL", []);
+  assert.equal(row.shares, 300);
+  assert.equal(row.marketValue, 3200);
+  assert.equal(row.allocationPct, 32);
+  assert.equal(row.sharesChange, 0);
+  assert.equal(row.sharesChangePct, 0);
+  assert.equal(row.activity, "unchanged");
+  assert.deepEqual(buildFundTickerHistory([prior, current], "GOOG", []),
+    buildFundTickerHistory([prior, current], "GOOGL", []));
+});
+
+test("verified Alphabet CUSIPs still match if the ticker is missing", () => {
+  const f = filing("2026-03-31", 0);
+  f.holdings.push({ name: "ALPHABET INC", ticker: null, cusip: "02079K107", shares: 25, marketValue: 500 });
+  const [row] = buildFundTickerHistory([f], "GOOGL", []);
+  assert.equal(row.shares, 25);
+  assert.equal(row.marketValue, 500);
+});

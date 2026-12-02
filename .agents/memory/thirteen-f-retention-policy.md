@@ -26,3 +26,9 @@ An exact lookup including unlisted equities can return both a live share and an 
 **Why:** Correct CINS lookup alone still left Ferrari falsely unresolved because both aliases were returned.
 
 **How to apply:** Accept only a unique verified listed result; preserve genuine ambiguity. If the refinement fails temporarily, leave it pending for retry rather than consolidating it as definitively unmatched.
+
+Fund position history should combine Alphabet's GOOG and GOOGL holdings, including quarters when the fund switches share classes. This is a history-level aggregation, not a global ticker alias.
+
+**Why:** The user expects continuity with the comparative view rather than false sales and purchases caused by looking at only one Alphabet class. Blanket issuer-name grouping would incorrectly merge unrelated securities or non-equivalent classes such as Berkshire A and B.
+
+**How to apply:** Use explicit verified ticker/CUSIP groups for comparable classes. Aggregate shares and values before computing activity. Keep price data specific to the requested traded symbol and disclose the distinction.

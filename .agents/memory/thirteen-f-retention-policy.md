@@ -32,3 +32,9 @@ Fund position history should combine Alphabet's GOOG and GOOGL holdings, includi
 **Why:** The user expects continuity with the comparative view rather than false sales and purchases caused by looking at only one Alphabet class. Blanket issuer-name grouping would incorrectly merge unrelated securities or non-equivalent classes such as Berkshire A and B.
 
 **How to apply:** Use explicit verified ticker/CUSIP groups for comparable classes. Aggregate shares and values before computing activity. Keep price data specific to the requested traded symbol and disclose the distinction.
+
+Determine single-ticker history from preserved individual CUSIP records, not an already consolidated display of Miscellaneous.
+
+**Why:** An unrelated unresolved position caused Pershing Square's META absence to become unknown for Q3 2024 and the following comparison. Known target identities allow distinguishing absence from genuinely unidentified retained tails.
+
+**How to apply:** Reuse exact ticker/CUSIP evidence across available filings. An absent current position is “Not Held” even if the preceding quarter is unknown; keep trade changes unknown in that case. Actual stored aggregate tails without constituent identities must remain uncertain, and confirmed exits must still say “Sold out.”

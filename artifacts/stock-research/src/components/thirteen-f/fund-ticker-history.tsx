@@ -43,7 +43,7 @@ const ACTIVITY: Record<string, { text: string; cls: string; title?: string }> = 
   decrease: { text: "Trimmed", cls: "bg-rose-500/10 text-rose-600 border-rose-500/20" },
   sell: { text: "Sold out", cls: "bg-rose-500/15 text-rose-600 border-rose-500/30" },
   unchanged: { text: "Unchanged", cls: "bg-muted text-muted-foreground border-border" },
-  "not-held": { text: "Not held", cls: "bg-transparent text-muted-foreground border-dashed border-border" },
+  "not-held": { text: "Not Held", cls: "bg-transparent text-muted-foreground border-dashed border-border" },
   unavailable: { text: DASH, cls: "bg-transparent text-muted-foreground border-border", title: "Comparable prior quarter or position data is unavailable." },
 };
 

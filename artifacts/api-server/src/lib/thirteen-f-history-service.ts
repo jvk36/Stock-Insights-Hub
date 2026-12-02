@@ -6,7 +6,7 @@ import type { SummaryFiling } from "./thirteen-f-summary-engine";
 import { precedingQuarter } from "./thirteen-f-summary-engine";
 import { tenYearReportCutoff } from "./thirteen-f-retention";
 import { loadTickerMappings } from "./cusip-ticker-store";
-import { project13fHoldings } from "./cusip-resolution-policy";
+import { resolved13fTicker } from "./cusip-resolution-policy";
 import { buildFundTickerHistory, fundHistorySecurity, type HistoryPrice } from "./thirteen-f-history-engine";
 import { logger } from "./logger";
 
@@ -57,8 +57,11 @@ export async function getFundTickerHistory(cik: string, ticker: string): Promise
     return { fund, filings: filings.map(f => ({
       id: f.id, fundCik: cik, reportDate: f.reportDate, filingDate: f.filingDate,
       totalValue: f.totalValueThousands * 1000,
-      holdings: project13fHoldings(grouped.get(f.id) ?? [], mappings).map(h => ({
-        name: h.name, ticker: h.ticker, cusip: h.cusip, shares: h.shares, marketValue: h.marketValueThousands * 1000,
+      // Preserve exact constituents: an unrelated unresolved security is not
+      // evidence that the requested ticker might be hidden in Miscellaneous.
+      holdings: (grouped.get(f.id) ?? []).map(h => ({
+        name: h.name, ticker: resolved13fTicker(h.cusip, h.ticker, mappings),
+        cusip: h.cusip, shares: h.shares, marketValue: h.marketValueThousands * 1000,
       })),
     })) };
   }, { isolationLevel: "repeatable read", accessMode: "read only" });

@@ -21,11 +21,22 @@ export function buildFundTickerHistory(filings: SummaryFiling[], ticker: string,
     const old = latest.get(f.reportDate);
     if (!old || f.filingDate > old.filingDate || (f.filingDate === old.filingDate && f.id > old.id)) latest.set(f.reportDate, f);
   }
+  // Exact identities remain usable in quarters where a constituent's ticker
+  // is unresolved. Do not infer identities from generic issuer names.
+  const knownCusips = new Set(security.cusips);
+  for (const f of latest.values()) {
+    for (const h of f.holdings) {
+      if (h.cusip !== MISCELLANEOUS_CUSIP && security.tickers.includes(canonicalTicker(h.ticker) ?? "")) {
+        knownCusips.add(h.cusip);
+      }
+    }
+  }
   const snapshot = (f: SummaryFiling | undefined) => {
     if (!f) return null;
     const matched = f.holdings.filter(h => h.cusip !== MISCELLANEOUS_CUSIP
-      && (security.tickers.includes(canonicalTicker(h.ticker) ?? "") || security.cusips.includes(h.cusip)));
+      && (security.tickers.includes(canonicalTicker(h.ticker) ?? "") || knownCusips.has(h.cusip)));
     if (!matched.length && f.holdings.some(h => h.cusip === MISCELLANEOUS_CUSIP)) return null;
+    if (!matched.length && !knownCusips.size && f.holdings.some(h => !canonicalTicker(h.ticker))) return null;
     return {
       shares: matched.reduce((n, h) => n + h.shares, 0),
       value: matched.reduce((n, h) => n + h.marketValue, 0),
@@ -39,7 +50,8 @@ export function buildFundTickerHistory(filings: SummaryFiling[], ticker: string,
     const startDate = start.toISOString().slice(0, 10);
     const current = snapshot(f), prior = snapshot(latest.get(previousDate));
     const sharesChange = current && prior ? current.shares - prior.shares : null;
-    const activity: ThirteenFFundTickerQuarter["activity"] = sharesChange === null ? "unavailable"
+    const activity: ThirteenFFundTickerQuarter["activity"] = current?.shares === 0 && !prior ? "not-held"
+      : sharesChange === null ? "unavailable"
       : sharesChange > 0 ? (prior!.shares > 0 ? "increase" : "buy")
       : sharesChange < 0 ? (current!.shares > 0 ? "decrease" : "sell")
       : current!.shares > 0 ? "unchanged" : "not-held";

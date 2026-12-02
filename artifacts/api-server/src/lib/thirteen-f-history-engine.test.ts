@@ -22,7 +22,7 @@ test("history is newest first and shows exact adjacent-quarter buys, adds, trims
     filing("2026-03-31", 75), filing("2026-06-30", 0), filing("2026-09-30", 0),
   ];
   const rows = buildFundTickerHistory(fs, "AAPL", []);
-  assert.deepEqual(rows.map(r => r.activity), ["not-held", "sell", "decrease", "increase", "buy", "unavailable"]);
+  assert.deepEqual(rows.map(r => r.activity), ["not-held", "sell", "decrease", "increase", "buy", "not-held"]);
   assert.equal(rows[1].sharesChangePct, -100);
   assert.equal(rows[2].sharesChange, -75);
   assert.equal(rows[2].sharesChangePct, -50);
@@ -38,6 +38,41 @@ test("missing filing quarters are skipped, never bridged to infer activity", () 
   assert.equal(rows[0].shares, 20);
   assert.equal(rows[0].activity, "unavailable");
   assert.equal(rows[0].sharesChange, null);
+});
+
+test("a confirmed absent position is Not Held even when the preceding quarter is unavailable", () => {
+  const rows = buildFundTickerHistory([filing("2026-03-31", 0, true), filing("2026-06-30", 0)], "AAPL", []);
+  assert.equal(rows[0].activity, "not-held");
+  assert.equal(rows[0].shares, 0);
+  assert.equal(rows[0].sharesChange, null, "missing comparison must not invent a trade");
+  assert.equal(rows[1].activity, "unavailable", "a real unidentified tail remains unknown");
+  assert.equal(buildFundTickerHistory([filing("2026-06-30", 0)], "AAPL", [])[0].activity, "not-held");
+});
+
+test("unrelated unresolved constituents do not hide confirmed zero holdings", () => {
+  const fs = [filing("2024-06-30", 0), filing("2024-09-30", 0), filing("2024-12-31", 0), filing("2025-03-31", 10)];
+  fs[1].holdings.push({ name: "Unrelated security", ticker: null, cusip: "UNRELATED", shares: 25, marketValue: 500 });
+  const rows = buildFundTickerHistory(fs, "AAPL", []);
+  assert.deepEqual(rows.map(r => r.activity), ["buy", "not-held", "not-held", "not-held"]);
+  assert.equal(rows[1].shares, 0);
+  assert.equal(rows[2].shares, 0);
+});
+
+test("an unresolved constituent matches an exact identity known from another filing", () => {
+  const prior = filing("2026-03-31", 0), current = filing("2026-06-30", 20);
+  prior.holdings.push({ name: "Apple", ticker: null, cusip: "037833100", shares: 10, marketValue: 100 });
+  const [row, previous] = buildFundTickerHistory([prior, current], "AAPL", []);
+  assert.equal(previous.shares, 10);
+  assert.equal(row.sharesChange, 10);
+  assert.equal(row.activity, "increase");
+});
+
+test("unresolved identities remain unknown when there is no exact evidence for the requested ticker", () => {
+  const f = filing("2026-03-31", 0);
+  f.holdings.push({ name: "Unknown", ticker: null, cusip: "UNKNOWN", shares: 10, marketValue: 100 });
+  const [row] = buildFundTickerHistory([f], "AAPL", []);
+  assert.equal(row.activity, "unavailable");
+  assert.equal(row.shares, null);
 });
 
 test("Miscellaneous prevents false new buys and false full exits", () => {

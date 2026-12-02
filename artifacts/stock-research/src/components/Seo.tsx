@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useContext, useEffect } from "react";
+import { ResearchPageVisible } from "@/lib/research-page-visibility";
 
 const SITE_URL = "https://diyabsolutereturns.com";
 const SITE_NAME = "DIY Absolute Returns";
@@ -21,7 +22,9 @@ function setMeta(selector: string, attributes: Record<string, string>) {
 }
 
 export default function Seo({ title, description, path, type = "website", schema }: SeoProps) {
+  const visible = useContext(ResearchPageVisible);
   useEffect(() => {
+    if (!visible) return;
     const canonicalUrl = new URL(path, SITE_URL).toString();
     const imageUrl = `${SITE_URL}/opengraph.jpg`;
     document.title = title;
@@ -56,7 +59,7 @@ export default function Seo({ title, description, path, type = "website", schema
       script.text = JSON.stringify({ "@context": "https://schema.org", ...schema, url: canonicalUrl });
       document.head.appendChild(script);
     }
-  }, [description, path, schema, title, type]);
+  }, [description, path, schema, title, type, visible]);
 
   return null;
 }

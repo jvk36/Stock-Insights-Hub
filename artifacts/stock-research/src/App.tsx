@@ -8,15 +8,13 @@ import { CheckCircle2, MailCheck } from "lucide-react";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
-import StockDetail from "@/pages/stock";
+import { RetainedResearchPages, useResearchLocation } from "@/components/retained-research-pages";
 import MacroSummary from "@/pages/macro";
 import StockIndexes from "@/pages/indexes";
 import Watchlist from "@/pages/watchlist";
 import { StockWatchSignInNotice } from "@/components/stock-watch-sign-in-notice";
 import { FreeTierAds } from "@/components/free-tier-ads";
 
-import ThirteenFInsights from "@/pages/thirteen-f";
-import ThirteenFTicker from "@/pages/thirteen-f-ticker";
 import Pricing from "@/pages/pricing";
 import Account from "@/pages/account";
 import AdminMembers from "@/pages/admin-members";
@@ -127,11 +125,11 @@ function AuthPage({ mode }: { mode: "sign-in" | "sign-up" }) {
 }
 
 function Routes() {
-  return <Switch>
+  return <><RetainedResearchPages /><Switch>
     <Route path="/"><Redirect to="/13f" /></Route>
-    <Route path="/13f" component={ThirteenFInsights} />
-    <Route path="/13f/ticker/:ticker" component={ThirteenFTicker} />
-    <Route path="/13f/:slug" component={ThirteenFInsights} />
+    <Route path="/13f">{null}</Route>
+    <Route path="/13f/ticker/:ticker">{null}</Route>
+    <Route path="/13f/:slug">{null}</Route>
     <Route path="/macro" component={MacroSummary} />
     <Route path="/pricing" component={Pricing} />
     <Route path="/sign-in/*?">{() => <AuthPage mode="sign-in" />}</Route>
@@ -147,10 +145,10 @@ function Routes() {
     <Route path="/model-portfolios/lazy" component={ModelPortfolios} />
     <Route path="/model-portfolios/cloning" component={ModelPortfolios} />
     <Route path="/model-portfolios/magic-formula" component={ModelPortfolios} />
-    <Route path="/stock" component={StockDetail} />
-    <Route path="/stock/:symbol" component={StockDetail} />
+    <Route path="/stock">{null}</Route>
+    <Route path="/stock/:symbol">{null}</Route>
     <Route component={NotFound} />
-  </Switch>;
+  </Switch></>;
 }
 
 export default function App() {
@@ -159,7 +157,7 @@ export default function App() {
   const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
   return (
     <ClerkProvider publishableKey={clerkPubKey} proxyUrl={clerkProxyUrl} signInUrl={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} afterSignOutUrl={`${basePath}/pricing`} appearance={{ theme: shadcn, variables: { colorPrimary: "hsl(145 52% 30%)" } }}>
-      <QueryClientProvider client={queryClient}><TooltipProvider><WouterRouter base={basePath}><MembershipProvider><FreeTierAds /><Routes /><AccountDock /></MembershipProvider></WouterRouter><Toaster /></TooltipProvider></QueryClientProvider>
+      <QueryClientProvider client={queryClient}><TooltipProvider><WouterRouter base={basePath} hook={useResearchLocation}><MembershipProvider><FreeTierAds /><Routes /><AccountDock /></MembershipProvider></WouterRouter><Toaster /></TooltipProvider></QueryClientProvider>
     </ClerkProvider>
   );
 }

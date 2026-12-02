@@ -25,4 +25,5 @@
 - [Stock access tiers](stock-insights-access.md) — research is temporarily free; retain selective Premium controls; Stock Watch still requires sign-in and paid members stay ad-free.
 - [Intrinsic valuation](intrinsic-valuation-methodology.md) — TTM EPS, selected-range endpoint CAGR, annual-basis latest consensus blend; negative growth/earnings use 15×.
 - [Database pool resilience](database-pool-resilience.md) — handle idle-pool errors without crashing; active query failures must still reject.
+- [Research tab retention](research-tab-retention.md) — retain Blueprint/Lab pages and drafts on main-tab switches; explicit deep links stay literal and hidden pages must not replace metadata.
 - [Codegen catalog versions](codegen-catalog-versions.md) — catalog dependencies can defeat framework-version detection; target the actual framework major explicitly.

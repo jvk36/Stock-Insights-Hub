@@ -4,6 +4,7 @@ import { AlertTriangle, ArrowLeft, ChevronDown, RefreshCw, TrendingUp } from "lu
 import { motion } from "framer-motion";
 import { Skeleton } from "@/components/ui/skeleton";
 import Seo from "@/components/Seo";
+import { sortHolders, type HolderSort, type SortDirection } from "@/lib/holder-sorting";
 import { TickerOwnershipLookup } from "@/components/thirteen-f/ticker-lookup";
 import { fmtUsd, fmtP } from "@/components/thirteen-f/summary-tabs";
 import {
@@ -69,17 +70,31 @@ export default function ThirteenFTicker() {
     query: { queryKey: getGet13fTickerOwnershipQueryKey(ticker), staleTime: 60000, refetchInterval: 60000, enabled: valid },
   });
   const [pendingOpen, setPendingOpen] = useState(false);
+  const [holderSort, setHolderSort] = useState<HolderSort>("value");
+  const [holderDirection, setHolderDirection] = useState<SortDirection>("desc");
+  const changeHolderSort = (column: HolderSort) => {
+    setHolderDirection(column === holderSort ? (holderDirection === "desc" ? "asc" : "desc") : column === "fund" ? "asc" : "desc");
+    setHolderSort(column);
+  };
+  const holderHeading = (column: HolderSort, title: string) => (
+    <button type="button" onClick={() => changeHolderSort(column)} className="inline-flex items-center gap-1 hover:text-primary"
+      data-testid={`sort-holders-${column}`}>
+      {title}<span aria-hidden>{holderSort === column ? holderDirection === "asc" ? "↑" : "↓" : "↕"}</span>
+    </button>
+  );
+  const sortAria = (column: HolderSort): "ascending" | "descending" | "none" =>
+    holderSort === column ? holderDirection === "asc" ? "ascending" : "descending" : "none";
   const data = q.data;
 
   const groups = useMemo(() => {
     const ps = data?.positions ?? [];
-    const current = ps.filter((p) => p.marketValue > 0).sort((a, b) => b.marketValue - a.marketValue || a.fundName.localeCompare(b.fundName));
+    const current = sortHolders(ps.filter((p) => p.marketValue > 0), holderSort, holderDirection);
     const sold = ps.filter((p) => p.marketValue <= 0 && p.activity === "sell").sort((a, b) => (b.sellPct ?? -1) - (a.sellPct ?? -1) || a.fundName.localeCompare(b.fundName));
     const unknown = ps.filter((p) => p.marketValue <= 0 && p.activity !== "sell").sort((a, b) => (b.priorMarketValue ?? -1) - (a.priorMarketValue ?? -1) || a.fundName.localeCompare(b.fundName));
     const total = current.reduce((s, p) => s + p.marketValue, 0);
     const count = (k: string) => current.filter((p) => p.activity === k).length;
     return { current, sold, unknown, total, newC: count("buy"), addC: count("increase"), trimC: count("decrease"), sameC: count("unchanged"), unkC: count("unavailable") };
-  }, [data]);
+  }, [data, holderSort, holderDirection]);
 
   const name = data?.positions.find((p) => p.name)?.name;
   const title = `${ticker || "Ticker"} Hedge Fund Ownership (13F)${data?.quarter ? ` ${data.quarter}` : ""}`;
@@ -186,7 +201,7 @@ export default function ThirteenFTicker() {
               <Empty text="Latest-quarter filings have not loaded yet. Ownership appears once filings finish loading." />
             ) : (
               <>
-                <Section testId="section-current" title="Current holders" sub={<>Managers reporting {ticker} at {data.quarter} quarter-end, sorted by position value.{groups.unkC > 0 && ` ${groups.unkC} show change as unknown.`}</>}>
+                <Section testId="section-current" title="Current holders" sub={<>Managers reporting {ticker} at {data.quarter} quarter-end. Click Fund, Value or % of Fund to sort.{groups.unkC > 0 && ` ${groups.unkC} show change as unknown.`}</>}>
                   {groups.current.length === 0 ? (
                     <Empty text={`No tracked manager reported holding ${ticker} in ${data.quarter}.`} />
                   ) : (
@@ -194,9 +209,9 @@ export default function ThirteenFTicker() {
                       <table className="w-full text-sm">
                         <thead className="border-b border-border bg-muted/30">
                           <tr>
-                            <th className={th}>#</th><th className={th}>Fund</th>
-                            <th className={`${th} text-right`}>Value</th>
-                            <th className={`${th} text-right`}>% of fund</th>
+                            <th className={th}>#</th><th className={th} aria-sort={sortAria("fund")}>{holderHeading("fund", "Fund")}</th>
+                            <th className={`${th} text-right`} aria-sort={sortAria("value")}>{holderHeading("value", "Value")}</th>
+                            <th className={`${th} text-right`} aria-sort={sortAria("allocation")}>{holderHeading("allocation", "% of fund")}</th>
                             <th className={`${th} text-right hidden sm:table-cell`}>Buy % / Sell %</th>
                             <th className={th}>Activity</th>
                           </tr>

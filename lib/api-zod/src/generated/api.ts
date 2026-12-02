@@ -8,6 +8,38 @@
 import * as zod from "zod";
 
 /**
+ * @summary Email website feedback to the site owner
+ */
+export const submitFeedbackBodyMessageMin = 10;
+export const submitFeedbackBodyMessageMax = 5000;
+
+export const submitFeedbackBodyReplyEmailMax = 254;
+
+export const submitFeedbackBodyPageMax = 512;
+
+export const submitFeedbackBodyPageRegExp = new RegExp("^/(?!/)");
+export const submitFeedbackBodyWebsiteMax = 200;
+
+export const SubmitFeedbackBody = zod.object({
+  message: zod
+    .string()
+    .min(submitFeedbackBodyMessageMin)
+    .max(submitFeedbackBodyMessageMax),
+  category: zod.enum(["Bug report", "Suggestion", "Other"]),
+  replyEmail: zod.email().max(submitFeedbackBodyReplyEmailMax).optional(),
+  page: zod
+    .string()
+    .max(submitFeedbackBodyPageMax)
+    .regex(submitFeedbackBodyPageRegExp),
+  submissionId: zod.uuid(),
+  website: zod.string().max(submitFeedbackBodyWebsiteMax).optional(),
+});
+
+export const SubmitFeedbackResponse = zod.object({
+  accepted: zod.boolean(),
+});
+
+/**
  * @summary Adjusted history for Performance and Risk Analysis (Premium)
  */
 export const GetTickerPerformanceParams = zod.object({

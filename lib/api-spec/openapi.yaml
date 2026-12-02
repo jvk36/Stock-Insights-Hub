@@ -19,6 +19,32 @@ tags:
   - name: watchlist
     description: Premium personal watchlist operations
 paths:
+  /feedback:
+    post:
+      operationId: submitFeedback
+      summary: Email website feedback to the site owner
+      tags: [feedback]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FeedbackInput" }
+      responses:
+        "202":
+          description: Accepted for delivery
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FeedbackReceipt" }
+        "400":
+          description: Invalid feedback
+        "403":
+          description: Untrusted origin
+        "429":
+          description: Too many submissions
+        "502":
+          description: Email provider did not accept the message
+        "503":
+          description: Feedback email is not configured
   /performance/{symbol}:
     get:
       operationId: getTickerPerformance
@@ -1081,6 +1107,37 @@ paths:
 
 components:
   schemas:
+    FeedbackInput:
+      type: object
+      required: [message, category, page, submissionId]
+      properties:
+        message:
+          type: string
+          minLength: 10
+          maxLength: 5000
+        category:
+          type: string
+          enum: [Bug report, Suggestion, Other]
+        replyEmail:
+          type: string
+          format: email
+          maxLength: 254
+        page:
+          type: string
+          maxLength: 512
+          pattern: "^/(?!/)"
+        submissionId:
+          type: string
+          format: uuid
+        website:
+          type: string
+          maxLength: 200
+    FeedbackReceipt:
+      type: object
+      required: [accepted]
+      properties:
+        accepted:
+          type: boolean
     PerformancePrice:
       type: object
       required: [date, adjustedClose]

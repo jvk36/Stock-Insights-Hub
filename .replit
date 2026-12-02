@@ -39,3 +39,7 @@ channel = "stable-25_05"
 [userenv.production]
 PUBLIC_APP_URL = "https://diyabsolutereturns.com"
 
+[userenv.shared]
+FEEDBACK_FROM = "DIY Absolute Returns <onboarding@resend.dev>"
+FEEDBACK_TO = "johnkonnayilvincent@gmail.com"
+

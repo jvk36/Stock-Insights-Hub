@@ -11,10 +11,12 @@ import { createIndexAccess } from "../lib/index-access";
 import watchlistRouter from "./watchlist";
 import modelPortfoliosRouter from "./model-portfolios";
 import performanceRouter from "./performance";
+import feedbackRouter from "./feedback";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
+router.use(feedbackRouter);
 router.use(membershipRouter);
 router.use(macroRouter);
 router.use(thirteenFRouter);

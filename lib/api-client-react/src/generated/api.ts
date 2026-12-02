@@ -31,6 +31,8 @@ import type {
   CloningPortfolio,
   CompanyProfile,
   EarningsHistoryResponse,
+  FeedbackInput,
+  FeedbackReceipt,
   FinancialStatements,
   FredObservationsResponse,
   FundamentalSummary,
@@ -135,6 +137,96 @@ const withQueryKey = <T extends object, K>(
     });
   }
   return result;
+};
+
+export const getSubmitFeedbackUrl = () => {
+  return `/api/feedback`;
+};
+
+/**
+ * @summary Email website feedback to the site owner
+ */
+export const submitFeedback = async (
+  feedbackInput: FeedbackInput,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<FeedbackReceipt> => {
+  return customFetch<FeedbackReceipt>(getSubmitFeedbackUrl(), {
+    ...options,
+    method: "POST",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(feedbackInput),
+  });
+};
+
+export const getSubmitFeedbackMutationKey = () => ["submitFeedback"] as const;
+
+export const getSubmitFeedbackMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof submitFeedback>>,
+    TError,
+    SubmitFeedbackMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof submitFeedback>>,
+  TError,
+  SubmitFeedbackMutationVariables,
+  TContext
+> => {
+  const mutationKey = getSubmitFeedbackMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof submitFeedback>>,
+    SubmitFeedbackMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return submitFeedback(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SubmitFeedbackMutationResult = NonNullable<
+  Awaited<ReturnType<typeof submitFeedback>>
+>;
+export type SubmitFeedbackMutationBody = BodyType<FeedbackInput>;
+export type SubmitFeedbackMutationError = ErrorType<void>;
+export type SubmitFeedbackMutationVariables = { data: BodyType<FeedbackInput> };
+
+/** @summary Email website feedback to the site owner */
+export const useSubmitFeedback = <TError = ErrorType<void>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof submitFeedback>>,
+      TError,
+      SubmitFeedbackMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof submitFeedback>>,
+  TError,
+  SubmitFeedbackMutationVariables,
+  TContext
+> => {
+  return useMutation(getSubmitFeedbackMutationOptions(options), queryClient);
 };
 
 export const getGetTickerPerformanceUrl = (symbol: string) => {

@@ -14,6 +14,7 @@ import StockIndexes from "@/pages/indexes";
 import Watchlist from "@/pages/watchlist";
 import { StockWatchSignInNotice } from "@/components/stock-watch-sign-in-notice";
 import { FreeTierAds } from "@/components/free-tier-ads";
+import { FeedbackButton } from "@/components/feedback-button";
 
 import Pricing from "@/pages/pricing";
 import Account from "@/pages/account";
@@ -51,6 +52,7 @@ function AccountDock() {
   const signedIn = authState === "signed-in";
   return (
     <div className="fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-full border bg-card/95 p-2 pl-3 shadow-lg backdrop-blur">
+      <FeedbackButton />
       {!signedIn && <a href={`${basePath}/sign-in?redirect_url=${encodeURIComponent(returnTo)}`} className="text-sm font-semibold text-primary">Sign in</a>}
       {signedIn && <>
         <a href={`${import.meta.env.BASE_URL}account`} className="text-xs font-semibold text-muted-foreground hover:text-foreground">{membership?.role === "admin" ? "Admin" : membership?.premium ? "Premium" : membership ? "Free" : "Account"}</a>

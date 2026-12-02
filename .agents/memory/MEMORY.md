@@ -26,4 +26,5 @@
 - [Intrinsic valuation](intrinsic-valuation-methodology.md) — TTM EPS, selected-range endpoint CAGR, annual-basis latest consensus blend; negative growth/earnings use 15×.
 - [Database pool resilience](database-pool-resilience.md) — handle idle-pool errors without crashing; active query failures must still reject.
 - [Research tab retention](research-tab-retention.md) — retain Blueprint/Lab pages and drafts on main-tab switches; explicit deep links stay literal and hidden pages must not replace metadata.
+- [Feedback email policy](feedback-email-policy.md) — public feedback has a fixed server-side recipient; preserve drafts and idempotency on retries; Resend's testing sender is owner-only.
 - [Codegen catalog versions](codegen-catalog-versions.md) — catalog dependencies can defeat framework-version detection; target the actual framework major explicitly.

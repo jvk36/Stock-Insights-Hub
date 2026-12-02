@@ -5,6 +5,38 @@
  * Stock Research Platform API
  * OpenAPI spec version: 0.1.0
  */
+export type FeedbackInputCategory =
+  (typeof FeedbackInputCategory)[keyof typeof FeedbackInputCategory];
+
+export const FeedbackInputCategory = {
+  Bug_report: "Bug report",
+  Suggestion: "Suggestion",
+  Other: "Other",
+} as const;
+
+export interface FeedbackInput {
+  /**
+   * @minLength 10
+   * @maxLength 5000
+   */
+  message: string;
+  category: FeedbackInputCategory;
+  /** @maxLength 254 */
+  replyEmail?: string;
+  /**
+   * @maxLength 512
+   * @pattern ^/(?!/)
+   */
+  page: string;
+  submissionId: string;
+  /** @maxLength 200 */
+  website?: string;
+}
+
+export interface FeedbackReceipt {
+  accepted: boolean;
+}
+
 export interface PerformancePrice {
   date: string;
   adjustedClose: number;

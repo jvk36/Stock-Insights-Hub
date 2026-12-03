@@ -69,11 +69,60 @@ test("future rights use the filed class and exact identifier, not a ticker guess
   assert.ok(projected.some(h => h.cusip === MISCELLANEOUS_CUSIP));
 });
 
-test("common-class aggregation, namespace support and option exclusion remain unchanged", () => {
+test("common-class aggregation and namespaces work while options are retained separately", () => {
   const rows = common + entry("812215200", "COMMON STOCK", 1000, 10) + entry("812215200", "COMMON STOCK", 1000, 10, "CALL");
   const namespaced = xml(rows).replace(/<(\/?)([A-Za-z])/g, "<$1ns1:$2");
   const parsed = parseInfoTable(namespaced, 0.001);
-  assert.equal(parsed.holdings.length, 1);
+  assert.equal(parsed.holdings.length, 2);
   assert.equal(parsed.holdings[0].shares, 2094683);
   assert.equal(parsed.holdings[0].marketValueThousands, 57437);
+  assert.match(parsed.holdings[1].name, /Non-common Option CALL/);
+});
+
+test("all common-share positions survive parsing and projection alongside non-common securities", () => {
+  const entries = Array.from({ length: 160 }, (_, i) =>
+    entry(String(100000000 + i), "COM", 1000, 10).replaceAll("SEAPORT ENTMT GROUP INC", `Company ${i}`)).join("");
+  const nonCommon = [
+    entry("200000001", "W EXP 12/31/2030", 2000, 3),
+    entry("200000002", "PFD SER A", 3000, 5),
+    entry("200000003", "RIGHTS", 4000, 7),
+    entry("100000000", "COM", 5000, 10, "PUT"),
+    entry("200000004", "NOTE 5.0%", 6000, 100).replace("<sshPrnamtType>SH</sshPrnamtType>", "<sshPrnamtType>PRN</sshPrnamtType>"),
+  ].join("");
+  const parsed = parseInfoTable(xml(entries + nonCommon), 0.001);
+  const rows = parsed.holdings.map(h => ({ ...h, ticker: null }));
+  const result = project13fHoldings(rows, new Map());
+  assert.equal(parsed.holdings.length, 165);
+  assert.equal(result.filter(h => h.cusip !== MISCELLANEOUS_CUSIP).length, 160);
+  assert.equal(result.find(h => h.cusip === MISCELLANEOUS_CUSIP)?.marketValueThousands, 20);
+  assert.equal(result.reduce((n, h) => n + h.marketValueThousands, 0), 180);
+  assert.equal(rows.length, 165);
+});
+
+test("different common-share CUSIPs under one trust name are never merged", () => {
+  const parsed = parseInfoTable(xml(entry("111111111", "COM", 1000, 10) + entry("222222222", "COM", 2000, 20)), 0.001);
+  assert.equal(parsed.holdings.length, 2);
+  assert.equal(new Set(parsed.holdings.map(h => h.name)).size, 2, "storage names remain unique");
+  assert.deepEqual(parsed.holdings.map(h => h.marketValueThousands), [1, 2]);
+  assert.equal(project13fHoldings(parsed.holdings.map(h => ({ ...h, ticker: null })), new Map()).length, 2);
+});
+
+test("ordinary shares, ADRs, ETFs and common partnership units are not non-common securities", () => {
+  for (const title of ["COM", "ORD SHS", "SPONSORED ADR", "UNIT SER 1", "UNIT COM", "COM UNIT LTD PAR"]) {
+    const parsed = parseInfoTable(xml(entry("123456789", title, 1000, 10)), 0.001);
+    const result = project13fHoldings(parsed.holdings.map(h => ({ ...h, ticker: null })), new Map());
+    assert.equal(result[0].cusip, "123456789", title);
+  }
+});
+
+test("Alphabet classes stay separate in storage but combine in the comparative sheet only", () => {
+  const parsed = parseInfoTable(xml(entry("02079K107", "CL C", 1000, 10) + entry("02079K305", "CL A", 2000, 20)), 0.001);
+  assert.equal(parsed.holdings.length, 2);
+  const rows = parsed.holdings.map(h => ({ ...h, ticker: h.cusip === "02079K107" ? "GOOG" : "GOOGL" }));
+  assert.equal(project13fHoldings(rows, new Map()).length, 2);
+  const combined = project13fHoldings(rows, new Map(), true);
+  assert.equal(combined.length, 1);
+  assert.equal(combined[0].shares, 30);
+  assert.equal(combined[0].marketValueThousands, 3);
+  assert.equal(rows[0].shares, 10, "projection must not mutate raw class records");
 });

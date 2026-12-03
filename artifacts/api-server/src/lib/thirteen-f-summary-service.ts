@@ -10,9 +10,8 @@ type SnapshotCache = {
   pending: Promise<ThirteenFSummary> | null;
 };
 const summaryCache: SnapshotCache = { cached: null, pending: null };
-const ownershipCache: SnapshotCache = { cached: null, pending: null };
 
-async function calculate(positionLimit: number): Promise<ThirteenFSummary> {
+async function calculate(): Promise<ThirteenFSummary> {
   // One consistent read snapshot while the background importer commits filings.
   return db.transaction(async tx => {
     const funds = await tx.select({
@@ -30,10 +29,12 @@ async function calculate(positionLimit: number): Promise<ThirteenFSummary> {
     if (!filings.length) return build13fSummary(funds, [], latestDate);
     const holdings = await tx.select().from(sec13fHoldingsTable)
       .where(inArray(sec13fHoldingsTable.filingId, filings.map(f => f.id)));
+    const incomplete = new Set(holdings.filter(h => h.cusip === "__MISC__").map(h => h.filingId));
     const byFiling = new Map<number, SummaryFiling>();
     for (const f of filings) byFiling.set(f.id, {
       id: f.id, fundCik: f.fundCik, reportDate: f.reportDate,
       filingDate: f.filingDate, totalValue: f.totalValueThousands * 1000, holdings: [],
+      commonHoldingsComplete: f.holdingsVersion >= 1 || !incomplete.has(f.id),
     });
     const mappings = await loadTickerMappings(holdings.map(h => h.cusip), tx);
     const grouped = new Map<number, typeof holdings>();
@@ -47,13 +48,13 @@ async function calculate(positionLimit: number): Promise<ThirteenFSummary> {
         marketValue: h.marketValueThousands * 1000,
       });
     }
-    return build13fSummary(funds, [...byFiling.values()], latestDate, undefined, positionLimit);
+    return build13fSummary(funds, [...byFiling.values()], latestDate);
   }, { isolationLevel: "repeatable read", accessMode: "read only" });
 }
 
-async function getSnapshot(cache: SnapshotCache, positionLimit: number): Promise<ThirteenFSummary> {
+async function getSnapshot(cache: SnapshotCache): Promise<ThirteenFSummary> {
   if (cache.cached && Date.now() - cache.cached.at < 60_000) return cache.cached.data;
-  if (!cache.pending) cache.pending = calculate(positionLimit).then(data => {
+  if (!cache.pending) cache.pending = calculate().then(data => {
     cache.cached = { at: Date.now(), data };
     return data;
   }).finally(() => { cache.pending = null; });
@@ -61,14 +62,12 @@ async function getSnapshot(cache: SnapshotCache, positionLimit: number): Promise
 }
 
 export function get13fSummary(): Promise<ThirteenFSummary> {
-  return getSnapshot(summaryCache, 100);
+  return getSnapshot(summaryCache);
 }
 
 export async function get13fTickerOwnership(ticker: string): Promise<ThirteenFTickerOwnership> {
-  // Unlike the summary rankings, a ticker drill-down must include positions
-  // below rank 100 when the original manager's full filing is stored.
-  // Import-time Miscellaneous limits still apply; those positions stay unknown.
-  const data = await getSnapshot(ownershipCache, Number.POSITIVE_INFINITY);
+  // Ownership and summary rankings now use the same uncapped common-share book.
+  const data = await get13fSummary();
   return {
     ticker, quarter: data.quarter, previousQuarter: data.previousQuarter,
     trackedFundCount: data.trackedFundCount, reportingFundCount: data.reportingFundCount,

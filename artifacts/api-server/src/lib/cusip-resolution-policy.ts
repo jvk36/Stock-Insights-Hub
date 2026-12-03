@@ -1,4 +1,5 @@
 import { MISCELLANEOUS_CUSIP } from "./thirteen-f-retention";
+import { isNonCommon13f } from "./thirteen-f-security";
 
 // Verified against OpenFIGI's exact ID_CUSIP + US equity mapping. These also
 // correct existing records immediately while the background audit progresses.
@@ -47,7 +48,7 @@ export function isTrustedMapping(mapping: TickerMapping): boolean {
  */
 export function resolved13fTicker(cusip: string, storedTicker: string | null, mappings: Map<string, TickerMapping>, name = ""): string | null {
   const key = cusip.trim().toUpperCase();
-  if (is13fRights({ cusip: key, name })) return null;
+  if (isNonCommon13f({ cusip: key, name })) return null;
   const mapping = mappings.get(key);
   return VERIFIED_CUSIP_TICKERS[key] ?? (mapping && isTrustedMapping(mapping)
     ? mapping.ticker : isTerminalUnmatched(mapping) ? null : usTicker(storedTicker));
@@ -75,17 +76,17 @@ export function parseFigiResolution(job: unknown): FigiResolution {
 
 type Position = { name: string; ticker: string | null; cusip: string; marketValueThousands: number; shares: number };
 /** Read-only, per-filing projection. Original constituent rows remain in storage.
- * Only definitive OpenFIGI no-match/ambiguity can enter Miscellaneous; missing
- * cache entries, old not_found, rate limits and outages can NEVER trigger it.
+ * Only explicitly classified non-common securities enter Miscellaneous.
+ * An unresolved common-share ticker stays visible under its issuer/CUSIP.
+ * Legacy aggregate tails are not relabeled as non-common securities.
  */
-export function project13fHoldings<T extends Position>(rows: T[], mappings: Map<string, TickerMapping>): T[] {
+export function project13fHoldings<T extends Position>(rows: T[], mappings: Map<string, TickerMapping>, combineAlphabet = false): T[] {
   const kept: T[] = [];
   let misc: T | null = null;
   for (const raw of rows) {
     const cusip = raw.cusip.trim().toUpperCase();
-    const mapping = mappings.get(cusip);
-    const verified = VERIFIED_CUSIP_TICKERS[cusip];
-    if (cusip === MISCELLANEOUS_CUSIP || is13fRights(raw) || (!verified && isTerminalUnmatched(mapping))) {
+    if (cusip === MISCELLANEOUS_CUSIP) continue;
+    if (isNonCommon13f(raw)) {
       if (!misc) misc = { ...raw, name: "Miscellaneous", cusip: MISCELLANEOUS_CUSIP, ticker: null, shares: 0 };
       else misc.marketValueThousands += raw.marketValueThousands;
       continue;
@@ -95,6 +96,21 @@ export function project13fHoldings<T extends Position>(rows: T[], mappings: Map<
     const ticker = resolved13fTicker(cusip, raw.ticker, mappings, raw.name);
     kept.push({ ...raw, ticker });
   }
-  if (misc) kept.push(misc);
-  return kept;
+  // Preserve the comparative sheet's deliberate GOOG/GOOGL aggregation, not a
+  // global ticker alias. Raw storage, ownership and summary views keep classes.
+  const projected: T[] = [];
+  let alphabet: T | null = null;
+  for (const h of kept) {
+    if (combineAlphabet && ["02079K107", "02079K305"].includes(h.cusip)) {
+      if (alphabet) {
+        alphabet.shares += h.shares;
+        alphabet.marketValueThousands += h.marketValueThousands;
+      } else {
+        alphabet = { ...h, cusip: "02079K305", name: h.name.replace(/ \(CUSIP:[A-Z0-9]+\)$/, "") };
+        projected.push(alphabet);
+      }
+    } else projected.push(h);
+  }
+  if (misc) projected.push(misc);
+  return projected;
 }

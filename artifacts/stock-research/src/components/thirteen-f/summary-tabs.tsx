@@ -46,7 +46,7 @@ function ActivityBadge({ a }: { a: string }) {
   return (
     <span
       className={`inline-flex rounded border px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap ${s.cls}`}
-      title={a === "unavailable" ? "Comparable quarter or retained top-100 position is unavailable." : undefined}
+      title={a === "unavailable" ? "A comparable filing is missing or an older stored filing is still being restored." : undefined}
     >
       {s.text}
     </span>
@@ -168,12 +168,12 @@ function Methodology() {
     <details className="rounded-lg border border-border bg-card p-4 text-xs text-muted-foreground">
       <summary className="cursor-pointer text-sm font-medium text-foreground">Methodology</summary>
       <ul className="mt-3 list-disc pl-5 space-y-1.5">
-        <li>Only each manager's top 100 holdings are retained; Miscellaneous holdings are excluded.</li>
-        <li>Biggest Bets weights use each fund's full reported portfolio value. The combined Summary Portfolio denominator is the sum of retained top-100 positions only.</li>
+        <li>All reported common-share positions are included, regardless of rank or ticker availability.</li>
+        <li>Biggest Bets weights use each fund's full reported portfolio value. The combined Summary Portfolio denominator is the sum of included common-share positions.</li>
         <li>Buys as % = added shares valued at the current quarter-end per-share value, divided by the current full fund value, times 100.</li>
         <li>Sells as % = reduced shares valued at the prior quarter-end per-share value, divided by the prior full fund value, times 100.</li>
         <li>Activity is estimated from reported share changes, not trade executions. Splits and reorganizations may affect counts.</li>
-        <li>No comparison is shown when the exact preceding quarter is missing or an unmatched position could sit outside either quarter's top 100. Unknown values show {DASH}.</li>
+        <li>No comparison is shown when the exact preceding quarter is missing or an older stored filing is still being restored. Unknown values show {DASH}.</li>
       </ul>
     </details>
   );
@@ -302,10 +302,11 @@ function CountGrid({ ctx, field }: { ctx: Ctx; field: CountField }) {
     () =>
       ctx.data.stocks
         .filter((s) => s[field] > 0)
-        .sort((a, b) => b[field] - a[field] || tieKey(a).localeCompare(tieKey(b)))
-        .slice(0, 100),
+        .sort((a, b) => b[field] - a[field] || tieKey(a).localeCompare(tieKey(b))),
     [ctx.data.stocks, field],
   );
+  const textFn = useMemo(() => (s: ThirteenFSummaryStock) => `${s.ticker ?? ""} ${s.name} ${s.securityKey}`, []);
+  const t = useSearchPaged(top, textFn);
   if (top.length === 0) return <EmptyState text={`No securities with a ${meta.title.toLowerCase()} this quarter.`} />;
   const max = top[0][field];
   const min = top[top.length - 1][field];
@@ -313,6 +314,7 @@ function CountGrid({ ctx, field }: { ctx: Ctx; field: CountField }) {
   const steps = max === min ? [max] : Array.from(new Set([min, Math.round(min + (max - min) / 3), Math.round(min + (2 * (max - min)) / 3), max]));
   return (
     <div className="space-y-3">
+      <SearchBox value={t.q} onChange={t.setQ} placeholder="Filter by ticker or company" />
       <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
         <span>Top {top.length} by {meta.title.toLowerCase()}. Darker = more managers.</span>
         <div className="flex items-center gap-1" aria-label="Color intensity legend">
@@ -325,7 +327,7 @@ function CountGrid({ ctx, field }: { ctx: Ctx; field: CountField }) {
         </div>
       </div>
       <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-8 lg:grid-cols-10 gap-1.5" role="list">
-        {top.map((s: ThirteenFSummaryStock, i) => {
+        {t.shown.map((s: ThirteenFSummaryStock, i) => {
           const a = alpha(s[field]);
           return (
             <div
@@ -343,6 +345,7 @@ function CountGrid({ ctx, field }: { ctx: Ctx; field: CountField }) {
           );
         })}
       </div>
+      <LoadMore shown={t.shown.length} total={t.filtered.length} onMore={t.more} />
     </div>
   );
 }

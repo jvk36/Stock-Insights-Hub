@@ -446,7 +446,7 @@ function HoldingsTable({
               <tr
                 key={`${row.name}-${i}`}
                 className={`border-b border-border/50 transition-colors ${row.isMiscellaneous ? "bg-muted/40 font-semibold" : "hover:bg-muted/30"}`}
-                title={row.isMiscellaneous ? "Combined market value of positions outside the retained top 100 and securities without a unique CUSIP-to-ticker match. Original unmatched records are preserved." : row.comparisonUnavailable ? "The prior filing may include positions grouped into Miscellaneous; buy/increase status is unavailable." : undefined}
+                title={row.isMiscellaneous ? "Miscellaneous combines non-common securities, including warrants, rights, options, preferred stock and debt. Common-share positions are not limited by rank or ticker availability." : row.comparisonUnavailable ? "A comparable filing is missing or an older stored filing is still being restored." : undefined}
               >
                 {/* Name (Ticker) — color-coded */}
                 <td className={`px-3 py-2 sticky left-0 z-10 ${bg || "bg-card"}`}>
@@ -570,6 +570,7 @@ function FundHoldingsView({
         queryKey: getGet13fFundHoldingsQueryKey(cik, params),
         enabled: !!cik && !!currentQ && !historyTicker,
         staleTime: 5 * 60 * 1000,
+        refetchInterval: query => query.state.data?.holdingsLimited ? 15_000 : false,
       },
     },
   );
@@ -665,12 +666,14 @@ function FundHoldingsView({
       </div>
 
       {/* Holdings table */}
-      {holdingsData && (holdingsData.holdingsLimited || holdingsData.holdings.some(row => row.isMiscellaneous)) && (
+      {holdingsData?.holdingsLimited && (
         <p className="text-xs text-muted-foreground">
-          {holdingsData.holdingsLimited && "Showing up to 100 positions ranked by market value. "}
-          Miscellaneous combines positions outside the retained top 100 and securities without a unique CUSIP-to-ticker match.
-          Unmatched records are preserved; pending or temporarily failed lookups are not consolidated.
-          {holdingsData.holdingsLimited && " Quarters without available filings are skipped. Missing prior top-100 positions are not labeled as new buys, and positions falling out of the top 100 are not labeled as sales."}
+          An older stored filing is being restored from the SEC source. Individual positions and quarter-to-quarter comparisons may be incomplete until restoration finishes.
+        </p>
+      )}
+      {holdingsData?.holdings.some(row => row.isMiscellaneous) && (
+        <p className="text-xs text-muted-foreground">
+          Miscellaneous combines non-common securities, including warrants, rights, options, preferred stock and debt. Common-share positions are not limited by rank or ticker availability.
         </p>
       )}
       {isLoading ? (

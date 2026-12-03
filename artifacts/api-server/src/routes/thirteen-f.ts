@@ -9,7 +9,7 @@ import { Get13fFundTickerHistoryParams, Get13fFundTickerHistoryResponse } from "
 import { project13fHoldings } from "../lib/cusip-resolution-policy";
 import { loadTickerMappings } from "../lib/cusip-ticker-store";
 import { Get13fSummaryResponse, Get13fTickerOwnershipParams, Get13fTickerOwnershipResponse } from "@workspace/api-zod";
-import { MISCELLANEOUS_CUSIP, TOP_100_FUND_CIKS, tenYearReportCutoff } from "../lib/thirteen-f-retention";
+import { MISCELLANEOUS_CUSIP, EXTENDED_HISTORY_FUND_CIKS, tenYearReportCutoff } from "../lib/thirteen-f-retention";
 import {
   hedgeFundsTable,
   sec13fFilingsTable,
@@ -109,7 +109,7 @@ router.get("/13f/funds/:cik/quarters", async (req: Request, res: Response) => {
       )
       .orderBy(desc(sec13fFilingsTable.reportDate), desc(sec13fFilingsTable.filingDate));
     const quarters = [...new Set(filings
-      .filter(f => !TOP_100_FUND_CIKS.has(cik) || f.reportDate >= tenYearReportCutoff())
+      .filter(f => !EXTENDED_HISTORY_FUND_CIKS.has(cik) || f.reportDate >= tenYearReportCutoff())
       .map(f => f.periodLabel))];
 
     // If no populated filings yet, check whether the fund is registered at all.
@@ -166,7 +166,7 @@ router.get("/13f/funds/:cik/holdings", async (req: Request, res: Response) => {
         )`
       )
       .orderBy(desc(sec13fFilingsTable.reportDate), desc(sec13fFilingsTable.filingDate));
-    const limited = TOP_100_FUND_CIKS.has(cik);
+    const limited = EXTENDED_HISTORY_FUND_CIKS.has(cik);
     const seen = new Set<string>();
     const allFilings = populatedFilings.filter(f => {
       if ((limited && f.reportDate < tenYearReportCutoff()) || seen.has(f.periodLabel)) return false;
@@ -225,10 +225,8 @@ router.get("/13f/funds/:cik/holdings", async (req: Request, res: Response) => {
       : [];
 
     const mappings = await loadTickerMappings([...currentStored, ...priorStored].map(h => h.cusip));
-    const currentHoldings = project13fHoldings(currentStored, mappings);
-    const priorHoldingsRaw = project13fHoldings(priorStored, mappings);
-    const currentMisc = currentHoldings.find(h => h.cusip === MISCELLANEOUS_CUSIP);
-    const priorMisc = priorHoldingsRaw.find(h => h.cusip === MISCELLANEOUS_CUSIP);
+    const currentHoldings = project13fHoldings(currentStored, mappings, true);
+    const priorHoldingsRaw = project13fHoldings(priorStored, mappings, true);
     // Build lookup maps keyed by CUSIP (stable across quarters, unlike name strings)
     const currentByCusip = new Map(currentHoldings.map((h) => [h.cusip, h]));
     const priorByCusip   = new Map(priorHoldingsRaw.map((h) => [h.cusip, h]));
@@ -238,6 +236,7 @@ router.get("/13f/funds/:cik/holdings", async (req: Request, res: Response) => {
     function normalizeName(name: string): string {
       return name
         .toUpperCase()
+        .replace(/ \(CUSIP:[A-Z0-9]+\)$/, "")
         .replace(/\b(CORPORATION|INCORPORATED)\b/g, "")
         .replace(/\b(INC|CORP|LTD|CO|PLC|LLC|LP|NV|AG|SA|SCA)\b\.?/g, "")
         .replace(/\b(CLASS|CL)\s+[A-C]\b/g, "")
@@ -353,7 +352,10 @@ router.get("/13f/funds/:cik/holdings", async (req: Request, res: Response) => {
       let pctChangeShares: number | null = null;
       let colorClass = "";
       const isMiscellaneous = cusip === MISCELLANEOUS_CUSIP;
-      const comparisonUnavailable = !isMiscellaneous && !!curr && !prior && (!!priorMisc || (limited && !priorFiling));
+      const currentIncomplete = currentStored.some(h => h.cusip === MISCELLANEOUS_CUSIP);
+      const priorIncomplete = priorStored.some(h => h.cusip === MISCELLANEOUS_CUSIP);
+      const comparisonUnavailable = !isMiscellaneous && (!priorFiling
+        || (!!curr && !prior && priorIncomplete) || (!curr && !!prior && currentIncomplete));
 
       if (!curr) {
         colorClass = "decrease";
@@ -418,12 +420,10 @@ router.get("/13f/funds/:cik/holdings", async (req: Request, res: Response) => {
       currentTotalValue,
       priorTotalValue,
       seedingInProgress: false,
-      holdingsLimited: limited,
-      // Only current top-100 positions plus the summary for capped managers;
-      // falling out of the top 100 is not evidence of a sale.
-      holdings: limited
-        ? rows.filter(row => row.currentMarketValue !== null && (row.cusip !== MISCELLANEOUS_CUSIP || !!currentMisc))
-        : rows,
+      // Legacy aggregates have no recoverable constituents until re-import;
+      // never mislabel those old common-share tails as non-common securities.
+      holdingsLimited: currentFiling.holdingsVersion < 1 || (!!priorFiling && priorFiling.holdingsVersion < 1),
+      holdings: rows,
     });
   } catch (err) {
     req.log.error({ err, cik }, "Failed to get 13F holdings");

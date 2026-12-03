@@ -45,15 +45,15 @@ test("Biggest Bets keeps individual fund weights; combined weights use only reta
   assert.equal(r.stocks.reduce((s, p) => s + p.portfolioPct, 0), 100);
 });
 
-test("enforces top100 for legacy uncapped managers; excludes Miscellaneous everywhere", () => {
+test("includes all common-share positions beyond rank100; excludes Miscellaneous everywhere", () => {
   const input = Array.from({ length: 110 }, (_, i) => h(`S${i}`, i + 1));
   input.push(h(null, 999999, 0, "__MISC__"));
   const r = build([f("1", input)]);
-  assert.equal(r.retainedPositionCount, 100);
-  assert.equal(r.positions.length, 100);
+  assert.equal(r.retainedPositionCount, 110);
+  assert.equal(r.positions.length, 110);
   assert.equal(r.positions.some(p => p.securityKey.includes("__MISC__")), false);
-  assert.equal(r.positions.some(p => p.ticker === "S0"), false);
-  assert.equal(r.totalValue, Array.from({ length: 100 }, (_, i) => i + 11).reduce((s, n) => s + n, 0));
+  assert.equal(r.positions.some(p => p.ticker === "S0"), true);
+  assert.equal(r.totalValue, Array.from({ length: 110 }, (_, i) => i + 1).reduce((s, n) => s + n, 0));
   assert.equal(input.length, 111);
 });
 
@@ -80,6 +80,14 @@ test("partial sales and full exits use prior per-share value and prior full port
   assert.equal(r.positions.find(p => p.ticker === "EXIT")!.activity, "sell");
   assert.equal(r.stocks.find(p => p.ticker === "EXIT")!.ownershipCount, 0);
   assert.equal(r.stocks.find(p => p.ticker === "EXIT")!.sellCount, 1);
+});
+
+test("non-common Miscellaneous does not prevent verified buys and exits in complete filings", () => {
+  const current = { ...f("1", [h("NEW", 200), h(null, 800, 0, "__MISC__")]), commonHoldingsComplete: true };
+  const previous = { ...f("1", [h("EXIT", 100), h(null, 900, 0, "__MISC__")], true), commonHoldingsComplete: true };
+  const result = build([current, previous]);
+  assert.equal(result.positions.find(p => p.ticker === "NEW")?.activity, "buy");
+  assert.equal(result.positions.find(p => p.ticker === "EXIT")?.activity, "sell");
 });
 
 test("a position entering a truncated prior top100 is unknown, never a new buy", () => {
@@ -159,19 +167,19 @@ test("previous quarter crosses the year boundary correctly", () => {
   assert.equal(precedingQuarter("2026-12-31"), "2026-09-30");
 });
 
-test("ticker ownership can include all stored legacy positions without changing summary top100", () => {
+test("ticker ownership and summaries both include all common-share positions", () => {
   const current = Array.from({ length: 110 }, (_, i) => h(`S${i}`, i + 1, i === 0 ? 200 : 100));
   const prior = Array.from({ length: 110 }, (_, i) => h(`S${i}`, i + 1, 100));
   const filings = [f("1", current), f("1", prior, true)];
-  assert.equal(build(filings).positions.some(p => p.ticker === "S0"), false);
-  const all = build13fSummary(funds, filings, "2026-09-30", undefined, Infinity);
+  assert.equal(build(filings).positions.some(p => p.ticker === "S0"), true);
+  const all = build13fSummary(funds, filings, "2026-09-30");
   assert.equal(all.positions.length, 110);
   const target = all.positions.find(p => p.ticker === "S0")!;
   assert.equal(target.marketValue, 1);
   assert.equal(target.activity, "increase");
   assert.equal(target.portfolioPct, 0.1);
   assert.equal(all.stocks.find(p => p.ticker === "S0")!.ownershipCount, 1);
-  assert.equal(build(filings).positions.length, 100);
+  assert.equal(build(filings).positions.length, 110);
   assert.equal(current.length, 110);
 });
 
@@ -183,7 +191,7 @@ test("full stored ownership still respects Miscellaneous and adjacent-quarter un
     f("2", [h("OTHER", 200)]),
     f("3", [h("STALE", 100)], true),
   ];
-  const all = build13fSummary(funds, filings, "2026-09-30", undefined, Infinity);
+  const all = build13fSummary(funds, filings, "2026-09-30");
   assert.equal(all.positions.some(p => p.securityKey.includes("__MISC__")), false);
   assert.equal(all.positions.find(p => p.ticker === "UNKNOWN")!.activity, "unavailable");
   assert.equal(all.positions.find(p => p.ticker === "UNKNOWN")!.marketValue, 0);

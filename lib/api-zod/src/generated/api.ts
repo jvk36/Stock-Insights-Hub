@@ -2193,7 +2193,7 @@ export const Get13fFundHoldingsResponse = zod.object({
     .boolean()
     .optional()
     .describe(
-      "Only the top 100 current positions are retained, with remaining market value aggregated.",
+      "An older stored filing awaits complete SEC source restoration. This is not a display or position-count limit.",
     ),
   fundName: zod.string(),
   proprietor: zod.string().nullish(),

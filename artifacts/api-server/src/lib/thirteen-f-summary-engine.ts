@@ -7,6 +7,7 @@ export type SummaryHolding = {
 export type SummaryFiling = {
   id: number; fundCik: string; reportDate: string; filingDate: string;
   totalValue: number; holdings: SummaryHolding[];
+  commonHoldingsComplete?: boolean;
 };
 export type SummaryFund = { cik: string; name: string; slug: string };
 
@@ -32,7 +33,6 @@ function retained(holding: SummaryHolding): boolean {
 export function build13fSummary(
   funds: SummaryFund[], filings: SummaryFiling[], latestReportDate: string | null,
   generatedAt = new Date().toISOString(),
-  positionLimit = 100,
 ): ThirteenFSummary {
   const previousDate = latestReportDate ? precedingQuarter(latestReportDate) : null;
   const knownFunds = new Set(funds.map(f => f.cik));
@@ -63,9 +63,10 @@ export function build13fSummary(
   const snapshot = (filing: SummaryFiling) => {
     const securities = filing.holdings.filter(retained).sort((a, b) =>
       b.marketValue - a.marketValue || a.name.localeCompare(b.name) || a.cusip.localeCompare(b.cusip));
-    const complete = securities.length <= positionLimit && !filing.holdings.some(h => h.cusip === MISCELLANEOUS_CUSIP);
+    const complete = (filing.commonHoldingsComplete
+      ?? !filing.holdings.some(h => h.cusip === MISCELLANEOUS_CUSIP));
     const positions = new Map<string, SummaryHolding>();
-    for (const h of securities.slice(0, positionLimit)) {
+    for (const h of securities) {
       const cusip = h.cusip.trim().toUpperCase();
       const candidates = tickersByCusip.get(cusip);
       const ticker = candidates?.size === 1 ? [...candidates][0]! : canonicalTicker(h.ticker);
@@ -76,7 +77,7 @@ export function build13fSummary(
         existing.marketValue += h.marketValue;
       } else positions.set(key, { ...h, ticker });
     }
-    return { positions, complete, retainedCount: Math.min(positionLimit, securities.length) };
+    return { positions, complete, retainedCount: securities.length };
   };
   const positions: ThirteenFSummaryPosition[] = [];
   let reportingFundCount = 0, comparisonFundCount = 0, retainedPositionCount = 0;

@@ -32,6 +32,29 @@ test("history is newest first and shows exact adjacent-quarter buys, adds, trims
   assert.equal(rows[2].allocationPct, 7.5);
 });
 
+test("classified non-common securities never conceal a common-share exit or Not Held quarter", () => {
+  const fs = [filing("2026-03-31", 100), filing("2026-06-30", 0), filing("2026-09-30", 0)];
+  for (const f of fs) {
+    f.commonHoldingsComplete = true;
+    f.holdings.push({
+      name: "Apple (Non-common Option CALL:037833100)",
+      ticker: "AAPL", cusip: "037833100", shares: 9000, marketValue: 500000,
+    });
+  }
+  const rows = buildFundTickerHistory(fs, "AAPL", []);
+  assert.equal(rows[0].activity, "not-held");
+  assert.equal(rows[0].shares, 0);
+  assert.equal(rows[1].activity, "sell");
+  assert.equal(rows[1].sharesChange, -100);
+  assert.equal(rows[2].shares, 100);
+});
+
+test("a restored filing's non-common summary does not make absence unknown", () => {
+  const fs = [filing("2026-06-30", 100, true), filing("2026-09-30", 0, true)];
+  for (const f of fs) f.commonHoldingsComplete = true;
+  assert.equal(buildFundTickerHistory(fs, "AAPL", [])[0].activity, "sell");
+});
+
 test("missing filing quarters are skipped, never bridged to infer activity", () => {
   const rows = buildFundTickerHistory([filing("2026-03-31", 10), filing("2026-09-30", 20)], "AAPL", []);
   assert.equal(rows.length, 2);

@@ -3,8 +3,8 @@
 - [FRED API rate limiting on Replit](fred-rate-limit.md) — Akamai CDN burst-limits FRED requests; batched enrichment strategy
 - [EDGAR 13F value units](edgar-13f-value-units.md) — all tracked funds file raw dollars (not thousands); auto-detection + namespace parsing fix for ns1:-prefixed XML
 - [13F tracker fund roster](thirteen-f-fund-roster.md) — historical manager identity and ticker-resolution lessons; verify the current roster in code.
-- [13F limits and Miscellaneous](thirteen-f-retention-policy.md) — top-100 rules; unmatched grouping requires exact-CUSIP evidence and reversible records, never blanket ticker rules.
-- [Hedge fund summary rules](hedge-fund-summary-rules.md) — individual-position rankings, latest-quarter-only coverage, and top-100 combined holdings.
+- [Complete 13F holdings](thirteen-f-retention-policy.md) — no rank cap; Miscellaneous is non-common securities only; recover old truncated filings from SEC sources before inferring absence.
+- [Hedge fund summary rules](hedge-fund-summary-rules.md) — individual-position rankings, latest-quarter-only coverage and all common-share holdings without a rank cap.
 - [Performance return basis](performance-return-basis.md) — dividend-adjusted returns, SPY benchmark proxy, honest horizon coverage and listing-currency limitations.
 - [Custom portfolio methodology](custom-portfolio-methodology.md) — simulated combined-path risk, explicit rebalancing, USD-only weighted values and weight-independent correlations.
 - [Generic JSX in previews](vite-preview-jsx-generics.md) — explicit JSX type arguments can break development instrumentation even when type checks and production builds pass.

@@ -57,6 +57,7 @@ export async function getFundTickerHistory(cik: string, ticker: string): Promise
     return { fund, filings: filings.map(f => ({
       id: f.id, fundCik: cik, reportDate: f.reportDate, filingDate: f.filingDate,
       totalValue: f.totalValueThousands * 1000,
+      commonHoldingsComplete: f.holdingsVersion >= 1,
       // Preserve exact constituents: an unrelated unresolved security is not
       // evidence that the requested ticker might be hidden in Miscellaneous.
       holdings: (grouped.get(f.id) ?? []).map(h => ({

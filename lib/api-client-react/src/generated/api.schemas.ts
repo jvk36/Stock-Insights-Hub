@@ -2030,7 +2030,7 @@ export interface ThirteenFHoldingRow {
 }
 
 export interface ThirteenFHoldingsResponse {
-  /** Only the top 100 current positions are retained, with remaining market value aggregated. */
+  /** An older stored filing awaits complete SEC source restoration. This is not a display or position-count limit. */
   holdingsLimited?: boolean;
   fundName: string;
   /** @nullable */

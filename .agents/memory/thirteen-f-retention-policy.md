@@ -1,19 +1,25 @@
 ---
-name: Large-manager 13F retention policy
-description: User-defined history limits and evidence-based Miscellaneous grouping.
+name: Complete 13F holdings and non-common securities
+description: No rank cap; Miscellaneous contains only non-common securities, with conservative source restoration.
 ---
 
-For the twelve managers originally added together (Fisher through Harris) and the subsequent group of 32 managers (Starboard through Oakcliff), skip missing quarters when browsing ten years of available filings. Retain only the top 100 equity positions by market value, plus a final “Miscellaneous” row summing the remainder.
+Retain every common-share position for every tracked manager, without a top-100 cap. Continue skipping missing quarters in the ten-year history. Miscellaneous contains only non-common securities such as warrants, rights, options, preferred stock and debt, not lower-ranked or unresolved common shares.
 
-**Why:** The user explicitly requested these two exceptions for both expansions while otherwise preserving existing fund behavior. The request applied to these added managers, not a destructive truncation of the original 39 funds.
+**Why:** The user explicitly replaced the earlier top-100 policy because it concealed genuine holdings and made history comparisons unnecessarily unavailable.
 
-**How to apply:** Keep the full portfolio denominator, exclude the summary from stock actions and strategy picks, and never infer a new buy or sale merely from entry into or exit from the retained top 100.
+**How to apply:** Preserve full portfolio totals and individual raw securities. Exclude non-common securities from common-stock actions and strategy picks. Show the same Miscellaneous explanation only where a Miscellaneous row exists. A classified non-common summary is not evidence that common-share history is incomplete.
 
-Unmatched ticker consolidation must be based on the security's exact CUSIP, never a generic issuer/trust name or a blanket rule about dotted symbols. Preserve the original unmatched holding records so grouping into Miscellaneous is reversible.
+Unresolved common shares remain visible under their issuer/CUSIP, even after a definitive ticker no-match. Identity matching must use exact identifiers, never a generic issuer/trust name or a blanket rule about dotted symbols.
 
 **Why:** The user explicitly said “do not consolidate randomly as was done in the rolled back checkpoint.” Generic ETF trust names produced unrelated foreign tickers; legitimate US share-class symbols must not be mistaken for foreign listings.
 
-**How to apply:** Exhaust exact-identifier matching before grouping a position as unresolved. An outage, rate limit, pending lookup or old failed name search is not evidence that a security cannot be matched. Apply consistent identities across individual fund views, summaries and ticker ownership; keep dollar totals intact.
+**How to apply:** Keep unrelated CUSIPs separate even under the same issuer/trust name. A missing ticker is not evidence of a non-common security. Apply verified identities consistently across fund views, summaries and ownership, without dropping values or shares.
+
+Previously truncated aggregate tails cannot be expanded from the cached rows; restore the original SEC filing before treating their common-share coverage as complete.
+
+**Why:** The earlier import discarded constituents, so changing a display limit alone cannot recover positions or prove buys, exits or absence.
+
+**How to apply:** Re-import atomically with a durable completion marker, resume interrupted work and preserve old data on fetch/parse failure. Restore existing linked-entity accessions as well as primary-manager filings. Ticker-matching rate limits must not block storage of complete filings. Keep genuinely incomplete comparisons unknown until source restoration succeeds.
 
 Letter-prefixed identifiers in the CUSIP column are CINS and require OpenFIGI's `ID_CINS`, not `ID_CUSIP`. Retire negative cache results produced with the wrong identifier type, and use the same verified mappings in strategy inputs as in fund views.
 

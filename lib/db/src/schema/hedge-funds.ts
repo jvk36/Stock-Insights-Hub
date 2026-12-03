@@ -3,6 +3,7 @@ import {
   text,
   serial,
   bigint,
+  integer,
   timestamp,
   uniqueIndex,
   index,
@@ -46,6 +47,9 @@ export const sec13fFilingsTable = pgTable(
     accessionNumber: text("accession_number").notNull(),
     // Total portfolio value in thousands of dollars (from 13F cover page, or computed from holdings)
     totalValueThousands: bigint("total_value_thousands", { mode: "number" }).notNull().default(0),
+    // 0 = legacy import (may have discarded common shares/options).
+    // 1 = all filed securities preserved; only non-common securities grouped at read time.
+    holdingsVersion: integer("holdings_version").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -59,7 +63,7 @@ export type InsertSec13fFiling = z.infer<typeof insertSec13fFilingSchema>;
 export type Sec13fFiling = typeof sec13fFilingsTable.$inferSelect;
 
 // ─── SEC 13F Holdings ─────────────────────────────────────────────────────────
-// One row per (filing, name) after deduplication. SH/equity-only rows.
+// One row per (filing, security name/class) after deduplication.
 
 export const sec13fHoldingsTable = pgTable(
   "sec_13f_holdings",

@@ -7,14 +7,14 @@ Biggest Bets and Top Buys (%) rank individual fund positions, not percentages su
 
 **Why:** The user explicitly selected individual fund positions when asked how the two rankings should work. The combined portfolio is a different aggregation, not a substitute for the individual-position leaderboards.
 
-Summaries consider at most the top 100 positions per manager, exclude Miscellaneous, and include only the latest reported quarter. Managers without data for that quarter are excluded rather than replaced with their older holdings. This does not change the original managers' individual historical displays.
+Summaries consider all common-share positions per manager without a rank cap, exclude non-common securities, and include only the latest reported quarter. Managers without data for that quarter are excluded rather than replaced with their older holdings.
 
-**Why:** The user requested latest-quarter-only summary statistics even while some of the 83 managers have not yet supplied current data.
+**Why:** The user requested latest-quarter-only coverage and later removed the top-100 restriction throughout Hedge Fund Blueprint.
 
-**How to apply:** Keep reporting coverage visible. Quarterly activity requires the adjacent previous quarter, and unmatched positions at a retention boundary are unknown, not inferred new buys or exits. Flow percentages are share-change estimates valued at the relevant quarter-end, not actual trading cash flows; do not describe them as verified executions.
+**How to apply:** Keep reporting coverage visible. Quarterly activity requires the adjacent previous quarter. Unrestored legacy aggregate tails remain uncertain, but a known non-common summary must not obscure common-share buys or exits. Flow percentages are share-change estimates valued at the relevant quarter-end, not actual trading cash flows; do not describe them as verified executions.
 
-Ticker-specific ownership drill-downs use every stored individual holding, not the summaries' display/ranking limit of 100. Imported Miscellaneous tails remain unidentified.
+Ticker-specific ownership drill-downs and summaries use the same complete common-share book. Historical rank-based aggregate tails remain unidentified until source restoration.
 
-**Why:** Original managers can have full filings stored beyond rank 100. Omitting those positions would incorrectly imply that a fund does not hold the selected ticker.
+**Why:** Omitting smaller positions would incorrectly imply that a fund does not hold the selected ticker.
 
-**How to apply:** Preserve the summary ranking limit separately. Keep the same latest-quarter-only coverage, adjacent-quarter comparisons and uncertainty rules. Separate reported current holders from confirmed exits and prior positions whose current status cannot be determined.
+**How to apply:** Pagination or Load more may limit initial rendering, never the available securities or calculated totals. Keep latest-quarter-only coverage and adjacent-quarter comparisons. Separate current holders from confirmed exits and genuinely unknown prior positions.

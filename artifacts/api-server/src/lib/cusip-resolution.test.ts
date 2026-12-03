@@ -49,7 +49,7 @@ test("explicit no-match differs from errors, empty and malformed responses", () 
     assert.equal(parseFigiResolution(data).status, "temporary");
   }
 });
-test("Miscellaneous includes only exact terminal no-matches and existing retained tails", () => {
+test("unmatched common shares remain visible and legacy tails are not mislabeled as non-common", () => {
   const rows = [p("000000001", "GOOD", 250), p("000000002", null, 75),
     p("000000003", "WRONG.SN", 25), p("000000004", null, 30), p("__MISC__", null, 120)];
   const maps = new Map([
@@ -59,13 +59,9 @@ test("Miscellaneous includes only exact terminal no-matches and existing retaine
   ]);
   const before = structuredClone(rows);
   const output = project13fHoldings(rows, maps);
-  assert.deepEqual(output.filter(r => r.cusip !== "__MISC__").map(r => r.cusip), ["000000001", "000000004"]);
-  const misc = output.at(-1)!;
-  assert.equal(misc.cusip, "__MISC__");
-  assert.equal(misc.marketValueThousands, 220);
-  assert.equal(misc.shares, 0);
-  assert.equal(misc.ticker, null);
-  assert.equal(output.reduce((s, r) => s + r.marketValueThousands, 0), rows.reduce((s, r) => s + r.marketValueThousands, 0));
+  assert.deepEqual(output.map(r => r.cusip), ["000000001", "000000002", "000000003", "000000004"]);
+  assert.equal(output.some(r => r.cusip === "__MISC__"), false);
+  assert.equal(output.reduce((s, r) => s + r.marketValueThousands, 0), 380);
   assert.deepEqual(rows, before, "original CUSIPs and accounting records must never be mutated");
   maps.set("000000002", m("000000002", FIGI_MATCHED, "FOUND"));
   assert.equal(project13fHoldings(rows, maps).find(r => r.cusip === "000000002")?.ticker, "FOUND", "consolidation must be reversible");
@@ -111,7 +107,7 @@ test("all-unmatched and empty filings conserve values without manufacturing posi
   const result = project13fHoldings([p("000000001", null, 125)], maps);
   assert.equal(result.length, 1);
   assert.equal(result[0]!.marketValueThousands, 125);
-  assert.equal(result[0]!.cusip, "__MISC__");
+  assert.equal(result[0]!.cusip, "000000001");
 });
 test("anonymous OpenFIGI batches contain at most ten exact US CUSIP jobs", async () => {
   const batches: Record<string, unknown>[][] = [];

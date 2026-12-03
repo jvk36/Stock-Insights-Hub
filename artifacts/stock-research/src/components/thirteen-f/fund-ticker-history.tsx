@@ -173,7 +173,7 @@ export function FundTickerHistory({ cik, ticker, onBack }: { cik: string; ticker
           <li>13F filings show only the net change in reported shares between quarter ends, not the actual trades made during the quarter.</li>
           <li>Stock splits, spin-offs and reorganizations can change share counts without any buying or selling.</li>
           <li>Price change % is the quarter-end close versus the prior quarter-end close. It is not the fund's actual execution return.</li>
-          <li>Missing quarters, or holdings reported under Miscellaneous, can prevent a comparison. Unknown values show {DASH}, never zero.</li>
+          <li>Missing quarters or older filings awaiting restoration can prevent a comparison. Non-common securities do not obscure common-share history. Unknown values show {DASH}, never zero.</li>
           <li>Market value is reported in USD; prices use the returned trading currency{currency ? ` (${currency})` : ""}.</li>
         </ul>
       </div>

@@ -9,6 +9,7 @@ import { TickerOwnershipLink } from "@/components/thirteen-f/ticker-link";
 import { BiggestBetsTab, TopBuysTab, TopSellsTab, SummaryStatsTab, SummaryPortfolioTab } from "@/components/thirteen-f/summary-tabs";
 import { TickerOwnershipLookup } from "@/components/thirteen-f/ticker-lookup";
 import { FundTickerHistory } from "@/components/thirteen-f/fund-ticker-history";
+import TickerSearch from "@/components/stock/TickerSearch";
 import {
   useList13fFunds,
   getList13fFundsQueryKey,
@@ -612,6 +613,20 @@ function FundHoldingsView({
           </span>
         </div>
       </div>
+
+      <section className="max-w-2xl space-y-2" aria-label="Fund trading history lookup">
+        <label className="block text-sm font-medium">Find a ticker's trading history in this fund</label>
+        <TickerSearch
+          size="sm"
+          onSelect={onHistory}
+          buttonLabel="Trading History"
+          inputTestId="input-fund-history-ticker"
+          buttonTestId="button-fund-trading-history"
+        />
+        <p className="text-xs text-muted-foreground">
+          View reported quarterly activity, price ranges and the current price, including positions no longer held.
+        </p>
+      </section>
 
       {/* Quarter navigation */}
       <div className="flex items-center gap-3">

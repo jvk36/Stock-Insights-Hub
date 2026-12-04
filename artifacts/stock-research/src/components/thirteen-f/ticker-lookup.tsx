@@ -26,7 +26,7 @@ export function TickerOwnershipLookup({ initialTicker = "" }: { initialTicker?: 
           initialValue={initialTicker}
           onSelect={submit}
           onValueChange={() => setError("")}
-          buttonLabel="View Fund Activity"
+          buttonLabel="View Funds"
           inputTestId="input-blueprint-ticker"
           buttonTestId="button-blueprint-ticker"
         />

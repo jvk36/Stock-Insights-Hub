@@ -81,7 +81,7 @@ export async function getFundTickerHistory(cik: string, ticker: string): Promise
     warnings.push("Historical prices are unavailable. Reported position history is still shown.");
     logger.warn({ err: history.reason, ticker }, "Fund ticker historical prices unavailable");
   }
-  if (quote.status === "rejected" || quote.value.regularMarketPrice == null) {
+  if (quote.status === "rejected" || quote.value?.regularMarketPrice == null) {
     warnings.push("Current price is unavailable.");
   }
   const prices = history.status === "fulfilled" ? history.value.prices : [];
@@ -89,8 +89,9 @@ export async function getFundTickerHistory(cik: string, ticker: string): Promise
   if (quarters.some(q => q.high === null || q.low === null)) warnings.push("Some quarters have incomplete price coverage; their price range is not shown.");
   return {
     cik, fundName: fund.name, ticker,
-    currentPrice: quote.status === "fulfilled" ? quote.value.regularMarketPrice ?? null : null,
-    currency: quote.status === "fulfilled" ? quote.value.currency ?? null : history.status === "fulfilled" ? history.value.currency : null,
+    currentPrice: quote.status === "fulfilled" ? quote.value?.regularMarketPrice ?? null : null,
+    currency: (quote.status === "fulfilled" ? quote.value?.currency : null)
+      ?? (history.status === "fulfilled" ? history.value.currency : null),
     warnings, quarters,
   };
 }

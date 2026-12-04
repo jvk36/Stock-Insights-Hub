@@ -58,6 +58,7 @@ export function FundTickerHistory({ cik, ticker, onBack }: { cik: string; ticker
   const data = q.data;
   const rows = data ? [...data.quarters].sort((a, b) => (b.reportDate ?? b.quarter).localeCompare(a.reportDate ?? a.quarter)) : [];
   const currency = data?.currency ?? null;
+  const hasPositionHistory = rows.some(row => (row.shares ?? 0) > 0 || row.activity === "sell");
 
   return (
     <section className="w-full space-y-4" data-testid="fund-ticker-history">
@@ -114,9 +115,10 @@ export function FundTickerHistory({ cik, ticker, onBack }: { cik: string; ticker
               ))}
             </ul>
           )}
-          {rows.length === 0 ? (
+          {!hasPositionHistory ? (
             <div className="rounded-lg border border-dashed border-border bg-card/50 px-6 py-12 text-center text-sm text-muted-foreground" data-testid="empty-history">
-              No reported quarters found for {ticker} in this fund's loaded 13F filings.
+              No trading history found for {ticker} in this fund's available historical 13F data.
+              <p className="mt-2 text-xs">Missing filings or unresolved ticker mappings may limit the available history.</p>
             </div>
           ) : (
             <div className="overflow-x-auto rounded-lg border border-border bg-card">

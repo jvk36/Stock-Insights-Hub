@@ -902,7 +902,7 @@ export default function ThirteenFInsights() {
           </p>
         </motion.div>
 
-        <TickerOwnershipLookup />
+        {!slug && <TickerOwnershipLookup />}
 
         {/* Tabs */}
         <Tabs value={activeView} onValueChange={(view) => setLocation(view === "activity" ? "/13f" : `/13f?view=${view}`)} className="w-full">

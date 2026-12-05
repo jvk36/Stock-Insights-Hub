@@ -21,7 +21,8 @@ import { resolved13fTicker, VERIFIED_CUSIP_TICKERS } from "./cusip-resolution-po
 import { HOLDINGS_VERSION, isNonCommon13f } from "./thirteen-f-security";
 import { select13fImports } from "./thirteen-f-import-policy";
 import { parseInfoTable, type RawHolding } from "./thirteen-f-parser";
-import { MISCELLANEOUS_CUSIP, EXTENDED_HISTORY_FUND_CIKS, reportedValueMultiplier, retainAllPositions, tenYearReportCutoff } from "./thirteen-f-retention";
+import { parseLegacy13f } from "./thirteen-f-legacy-parser";
+import { MISCELLANEOUS_CUSIP, EXTENDED_HISTORY_FUND_CIKS, reportedValueMultiplier, retainAllPositions } from "./thirteen-f-retention";
 
 // Hardcoded overrides for CUSIPs whose SEC names are too ambiguous to search reliably
 const CUSIP_TICKER_OVERRIDES: Record<string, string> = {
@@ -1360,7 +1361,7 @@ export async function retryUnresolvedTickers(cik: string): Promise<void> {
 
 async function auditLatestSuspectTickers(): Promise<void> {
   // Prioritize today's visible gaps/foreign guesses across ALL managers before
-  // queuing the much longer ten-year cache audit. Skip empty filing stubs.
+  // queuing the much longer historical cache audit. Skip empty filing stubs.
   const result = await db.execute(sql`
     SELECT DISTINCT upper(h.cusip) AS cusip, h.name
     FROM sec_13f_holdings h JOIN sec_13f_filings f ON f.id = h.filing_id
@@ -1479,16 +1480,15 @@ function padCik(cik: string): string {
 
 async function fetch13fFilingStubs(
   cik: string,
-  includeArchives = EXTENDED_HISTORY_FUND_CIKS.has(cik),
+  includeArchives = true,
 ): Promise<Array<{ accessionNumber: string; reportDate: string; filingDate: string }>> {
   const url = `https://data.sec.gov/submissions/CIK${padCik(cik)}.json`;
   const res = await secFetch(url);
   const data = (await res.json()) as SubmissionsData;
   const histories = [data.filings.recent];
-  // Busy managers' recent arrays can cover fewer than ten years.
+  // Read every archived index, including pre-XML reports.
   if (includeArchives) {
     for (const file of data.filings.files ?? []) {
-      if (file.filingTo < tenYearReportCutoff()) continue;
       const archive = await secFetch(`https://data.sec.gov/submissions/${file.name}`);
       histories.push(await archive.json() as SubmissionsData["filings"]["recent"]);
       await sleep(300);
@@ -1511,9 +1511,6 @@ async function fetch13fFilingStubs(
 }
 
 // ─── Core fetcher ─────────────────────────────────────────────────────────────
-
-/** Earliest report date to process — filings before this quarter are ignored. */
-const MIN_REPORT_DATE = "2016-01-01"; // Q1 2016 and later only
 
 /** Delay between consecutive filing fetches (SEC fair-access policy). */
 const FETCH_DELAY_MS = 3_000;
@@ -1567,8 +1564,7 @@ export async function seedFundFilings(cik: string, linkedCiks: string[] = [], la
     }
   }
 
-  const toProcess = select13fImports(allStubs, existing, cik, latestOnly,
-    EXTENDED_HISTORY_FUND_CIKS.has(cik) ? tenYearReportCutoff() : MIN_REPORT_DATE);
+  const toProcess = select13fImports(allStubs, existing, cik, latestOnly);
 
   logger.info({ cik, total: allStubs.length, toProcess: toProcess.length }, "13F stubs found");
 
@@ -1628,10 +1624,8 @@ export async function retryGapFilings(cik: string): Promise<void> {
     for (const r of rows) filingIdsWithHoldings.add(r.filingId);
   }
 
-  // 4. Build the gap list — stubs within the date window that are missing OR have empty holdings
+  // 4. Retry missing or empty filings across all available history.
   const gaps = stubs.filter((s) => {
-    if (s.reportDate < MIN_REPORT_DATE) return false; // outside the historical cutoff
-    if (EXTENDED_HISTORY_FUND_CIKS.has(cik) && s.reportDate < tenYearReportCutoff()) return false;
     const filingId = existingByAccession.get(s.accessionNumber);
     if (filingId === undefined) return true;          // category 1: not in DB at all
     return !filingIdsWithHoldings.has(filingId);      // category 2: in DB but no holdings
@@ -1682,17 +1676,13 @@ async function processFiling(
 
   const { primaryXml, infotableXml } = parseSubmissionText(raw);
 
-  if (!infotableXml) {
-    logger.warn({ cik, period: periodLabel }, "Could not locate infotable in submission — skipping");
-    return;
-  }
-
   const extendedHistory = EXTENDED_HISTORY_FUND_CIKS.has(fundCikForDb);
   // SEC changed Form 13F values from thousands to dollars for reports filed
   // starting January 3, 2023. Preserve the existing funds' parsing behavior.
-  const { holdings: parsedHoldings, computedTotalThousands } = parseInfoTable(
-    infotableXml, reportedValueMultiplier(stub.filingDate),
-  );
+  const hasXmlTable = infotableXml && /<(?:\w+:)?infoTable[\s>]/i.test(infotableXml);
+  const { holdings: parsedHoldings, computedTotalThousands } = hasXmlTable
+    ? parseInfoTable(infotableXml!, reportedValueMultiplier(stub.filingDate))
+    : parseLegacy13f(raw);
   const holdings = retainAllPositions(parsedHoldings).positions;
 
   let totalValueThousands = computedTotalThousands;
@@ -1953,7 +1943,7 @@ export async function initEdgarFetcher(): Promise<void> {
   setTimeout(async () => {
     const funds = await db.select().from(hedgeFundsTable);
     // Restore each manager's two newest quarters before walking any manager's
-    // ten-year archive. The version marker commits with its constituent rows,
+    // full archive. The version marker commits with its constituent rows,
     // so interrupted imports safely resume on the next pass.
     for (const fund of funds) {
       try {
@@ -1978,18 +1968,11 @@ export async function initEdgarFetcher(): Promise<void> {
     }
   }, 3_000);
 
-  // Check every 3 days; only do real work during the ~6-week filing window
-  // that follows each quarter end (~7 actual SEC queries per quarter per fund).
+  // Recheck every three days, including outside filing season: a failed old
+  // import may have no stored row/version marker yet. Completed accessions
+  // are skipped, while missing/unsupported or temporarily blocked ones retry.
   setInterval(async () => {
-    const [pendingRestoration] = await db.select({ id: sec13fFilingsTable.id })
-      .from(sec13fFilingsTable)
-      .where(sql`${sec13fFilingsTable.holdingsVersion} < ${HOLDINGS_VERSION}
-        AND ${sec13fFilingsTable.reportDate} >= ${tenYearReportCutoff()}`).limit(1);
-    if (!isInFilingWindow() && !pendingRestoration) {
-      logger.info("13F refresh check: outside filing window, skipping");
-      return;
-    }
-    logger.info("13F refresh check: inside filing window — refreshing all funds");
+    logger.info({ filingWindow: isInFilingWindow() }, "13F refresh: checking current filings and historical gaps");
     const funds = await db.select().from(hedgeFundsTable);
     for (const fund of funds) {
       const linkedCiks = linkedCikMap.get(fund.cik) ?? [];

@@ -19,7 +19,7 @@ test("complete imports are not repeated while legacy imports remain resumable", 
   assert.deepEqual(select13fImports([stub("done"), stub("legacy", "2026-06-30")], rows, "primary", false).map(s => s.accessionNumber), ["legacy"]);
 });
 
-test("recent priority selects two distinct quarters and respects the historical cutoff", () => {
+test("recent priority selects two distinct quarters; an explicit caller cutoff remains optional", () => {
   const selected = select13fImports([
     stub("older", "2026-03-31"), stub("prior", "2026-06-30"),
     stub("current"), { ...stub("amendment"), filingDate: "2026-11-15" },
@@ -27,4 +27,11 @@ test("recent priority selects two distinct quarters and respects the historical 
   ], [], "primary", true);
   assert.deepEqual(selected.map(s => s.accessionNumber), ["amendment", "prior"]);
   assert.equal(select13fImports([stub("old", "2016-09-30")], [], "primary", false, "2016-11-13").length, 0);
+});
+
+test("full imports include pre-XML and older XML quarters without a rolling cutoff", () => {
+  const selected = select13fImports([
+    stub("xml", "2014-03-31"), stub("text", "2000-03-31"), stub("current"),
+  ], [], "primary", false);
+  assert.deepEqual(selected.map(s => s.accessionNumber), ["current", "xml", "text"]);
 });

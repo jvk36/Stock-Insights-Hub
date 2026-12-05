@@ -6,7 +6,7 @@ type Stub = { accessionNumber: string; reportDate: string; filingDate: string; f
 /** A legacy linked-entity filing must be restored even though that quarter is
  * already present. Only a different accession is excluded as a duplicate. */
 export function select13fImports<T extends Stub>(
-  stubs: T[], existing: Stored[], cik: string, latestOnly: boolean, cutoff = "2016-01-01",
+  stubs: T[], existing: Stored[], cik: string, latestOnly: boolean, cutoff = "",
 ): T[] {
   const complete = new Set(existing.filter(f => f.holdingsVersion >= HOLDINGS_VERSION).map(f => f.accessionNumber));
   const known = new Set(existing.map(f => f.accessionNumber));

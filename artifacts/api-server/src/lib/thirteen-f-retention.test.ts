@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { retainAllPositions, reportedValueMultiplier, tenYearReportCutoff, EXTENDED_HISTORY_FUND_CIKS } from "./thirteen-f-retention";
+import { retainAllPositions, reportedValueMultiplier, EXTENDED_HISTORY_FUND_CIKS } from "./thirteen-f-retention";
 
 const holdings = (n: number) => Array.from({ length: n }, (_, i) => ({
   name: `Stock ${String(i).padStart(4, "0")}`, cusip: String(i), marketValueThousands: i + 1, shares: i + 10,
@@ -13,7 +13,7 @@ test("SEC value units normalize to thousands, matching the existing dollar forma
   assert.equal(newReported * reportedValueMultiplier("2026-11-06") * 1000, 21_201_005_000);
 });
 
-test("the extended archive roster controls history coverage, not position limits", () => {
+test("legacy import cohort never imposes position limits", () => {
   assert.equal(EXTENDED_HISTORY_FUND_CIKS.size, 44);
   assert.equal(EXTENDED_HISTORY_FUND_CIKS.has("850529"), true);
   for (const cik of [
@@ -54,9 +54,4 @@ test("exactly 101 positions, ties, zero-value remainders and large dollar values
   assert.equal(result.positions.length, 101);
   assert.equal(result.miscellaneous, null);
   assert.equal(retainAllPositions(input.map(r => ({ ...r, marketValueThousands: 0 }))).positions.length, 101);
-});
-
-test("rolling lookback uses calendar dates rather than a hard-coded inception", () => {
-  assert.equal(tenYearReportCutoff(new Date("2026-11-13T12:00:00Z")), "2016-11-13");
-  assert.equal(tenYearReportCutoff(new Date("2027-01-01T00:00:00Z")), "2017-01-01");
 });

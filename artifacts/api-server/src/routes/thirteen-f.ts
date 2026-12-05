@@ -9,7 +9,7 @@ import { Get13fFundTickerHistoryParams, Get13fFundTickerHistoryResponse } from "
 import { project13fHoldings } from "../lib/cusip-resolution-policy";
 import { loadTickerMappings } from "../lib/cusip-ticker-store";
 import { Get13fSummaryResponse, Get13fTickerOwnershipParams, Get13fTickerOwnershipResponse } from "@workspace/api-zod";
-import { MISCELLANEOUS_CUSIP, EXTENDED_HISTORY_FUND_CIKS, tenYearReportCutoff } from "../lib/thirteen-f-retention";
+import { MISCELLANEOUS_CUSIP } from "../lib/thirteen-f-retention";
 import {
   hedgeFundsTable,
   sec13fFilingsTable,
@@ -109,7 +109,6 @@ router.get("/13f/funds/:cik/quarters", async (req: Request, res: Response) => {
       )
       .orderBy(desc(sec13fFilingsTable.reportDate), desc(sec13fFilingsTable.filingDate));
     const quarters = [...new Set(filings
-      .filter(f => !EXTENDED_HISTORY_FUND_CIKS.has(cik) || f.reportDate >= tenYearReportCutoff())
       .map(f => f.periodLabel))];
 
     // If no populated filings yet, check whether the fund is registered at all.
@@ -166,10 +165,9 @@ router.get("/13f/funds/:cik/holdings", async (req: Request, res: Response) => {
         )`
       )
       .orderBy(desc(sec13fFilingsTable.reportDate), desc(sec13fFilingsTable.filingDate));
-    const limited = EXTENDED_HISTORY_FUND_CIKS.has(cik);
     const seen = new Set<string>();
     const allFilings = populatedFilings.filter(f => {
-      if ((limited && f.reportDate < tenYearReportCutoff()) || seen.has(f.periodLabel)) return false;
+      if (seen.has(f.periodLabel)) return false;
       seen.add(f.periodLabel);
       return true;
     });

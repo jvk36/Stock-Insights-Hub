@@ -1,10 +1,9 @@
 import { db, hedgeFundsTable, sec13fFilingsTable, sec13fHoldingsTable } from "@workspace/db";
-import { and, desc, eq, exists, gte, inArray } from "drizzle-orm";
+import { and, desc, eq, exists, inArray } from "drizzle-orm";
 import YahooFinance from "yahoo-finance2";
 import type { ThirteenFFundTickerHistory } from "@workspace/api-zod";
 import type { SummaryFiling } from "./thirteen-f-summary-engine";
 import { precedingQuarter } from "./thirteen-f-summary-engine";
-import { tenYearReportCutoff } from "./thirteen-f-retention";
 import { loadTickerMappings } from "./cusip-ticker-store";
 import { resolved13fTicker } from "./cusip-resolution-policy";
 import { buildFundTickerHistory, fundHistorySecurity, type HistoryPrice } from "./thirteen-f-history-engine";
@@ -36,7 +35,6 @@ export async function getFundTickerHistory(cik: string, ticker: string): Promise
     if (!fund) return null;
     const records = await tx.select().from(sec13fFilingsTable).where(and(
       eq(sec13fFilingsTable.fundCik, cik),
-      gte(sec13fFilingsTable.reportDate, precedingQuarter(tenYearReportCutoff())),
       exists(tx.select({ id: sec13fHoldingsTable.id }).from(sec13fHoldingsTable)
         .where(eq(sec13fHoldingsTable.filingId, sec13fFilingsTable.id))),
     )).orderBy(desc(sec13fFilingsTable.reportDate), desc(sec13fFilingsTable.filingDate), desc(sec13fFilingsTable.id));
@@ -85,7 +83,7 @@ export async function getFundTickerHistory(cik: string, ticker: string): Promise
     warnings.push("Current price is unavailable.");
   }
   const prices = history.status === "fulfilled" ? history.value.prices : [];
-  const quarters = buildFundTickerHistory(filings, ticker, prices).filter(q => q.reportDate >= tenYearReportCutoff());
+  const quarters = buildFundTickerHistory(filings, ticker, prices);
   if (quarters.some(q => q.high === null || q.low === null)) warnings.push("Some quarters have incomplete price coverage; their price range is not shown.");
   return {
     cik, fundName: fund.name, ticker,

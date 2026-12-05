@@ -3,11 +3,17 @@ name: Complete 13F holdings and non-common securities
 description: No rank cap; Miscellaneous contains only non-common securities, with conservative source restoration.
 ---
 
-Retain every common-share position for every tracked manager, without a top-100 cap. Continue skipping missing quarters in the ten-year history. Miscellaneous contains only non-common securities such as warrants, rights, options, preferred stock and debt, not lower-ranked or unresolved common shares.
+Retain every common-share position for every tracked manager, without a top-100 cap. Include all available SEC history, not just ten years, including older text/HTML filings as well as XML. Continue skipping missing quarters. Miscellaneous contains only non-common securities such as warrants, rights, options, preferred stock and debt, not lower-ranked or unresolved common shares.
 
 **Why:** The user explicitly replaced the earlier top-100 policy because it concealed genuine holdings and made history comparisons unnecessarily unavailable.
 
 **How to apply:** Preserve full portfolio totals and individual raw securities. Exclude non-common securities from common-stock actions and strategy picks. Show the same Miscellaneous explanation only where a Miscellaneous row exists. A classified non-common summary is not evidence that common-share history is incomplete.
+
+Do not impose a rolling ten-year limit on discovery, quarter navigation or single-ticker trade history.
+
+**Why:** The user explicitly requested including filings that go further back than ten years, including pre-XML text reports.
+
+**How to apply:** Discover archived submission indexes for all managers. Prioritize recent quarters, then resume older source imports. Legacy reports vary by filer; verify parsed counts/totals before declaring a filing complete, and preserve old data when a format cannot be safely parsed.
 
 Unresolved common shares remain visible under their issuer/CUSIP, even after a definitive ticker no-match. Identity matching must use exact identifiers, never a generic issuer/trust name or a blanket rule about dotted symbols.
 

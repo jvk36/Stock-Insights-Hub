@@ -1,5 +1,5 @@
-/** Managers whose ten-year submission history includes archived index files.
- * This roster controls history coverage only, never position retention. */
+/** Legacy import cohort with table-derived totals. All managers now use every
+ * available archive; this roster never limits history or position retention. */
 export const EXTENDED_HISTORY_FUND_CIKS = new Set([
   "850529", "1088875", "1081407", "1037389", "1352662", "936753",
   "1697748", "1029160", "1350694", "898382", "1017918", "813917",
@@ -29,10 +29,4 @@ export function retainAllPositions<T extends Position>(holdings: T[]): {
     positions: sorted,
     miscellaneous: null,
   };
-}
-
-export function tenYearReportCutoff(now = new Date()): string {
-  const date = new Date(now);
-  date.setUTCFullYear(date.getUTCFullYear() - 10);
-  return date.toISOString().slice(0, 10);
 }

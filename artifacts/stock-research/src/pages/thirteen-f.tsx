@@ -629,6 +629,10 @@ function FundHoldingsView({
       </section>
 
       {/* Quarter navigation */}
+      <p className="text-xs text-muted-foreground">
+        Browse all available reported quarters, including filings older than ten years.
+        Older SEC filings are added progressively; quarters without a loaded filing are skipped.
+      </p>
       <div className="flex items-center gap-3">
         <button
           onClick={() => setQuarterIndex((i) => i + 1)}

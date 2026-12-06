@@ -2,10 +2,11 @@ import TickerSearch from "./TickerSearch";
 import AnalysisTab from "./AnalysisTab";
 import ModelsTab from "./ModelsTab";
 
-export default function AnalysisModelsLab({ kind, symbol, onTickerChange }: {
+export default function AnalysisModelsLab({ kind, symbol, onTickerChange, riskContent }: {
   kind: "analysis" | "models";
   symbol?: string;
   onTickerChange: (symbol: string) => void;
+  riskContent: (children: React.ReactNode) => React.ReactNode;
 }) {
   const title = kind === "analysis" ? "Analysis" : "Models";
   return (
@@ -14,7 +15,7 @@ export default function AnalysisModelsLab({ kind, symbol, onTickerChange }: {
         <h1 className="text-2xl font-bold">{symbol ? `${symbol} · ${title}` : title}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {kind === "analysis"
-            ? "Evaluate competitive advantages with Moat, estimate value with DCF, or examine the growth implied by the current price with Reverse DCF."
+            ? "Evaluate Moat, DCF and Reverse DCF, then explore historical drawdowns, volatility, risk-adjusted returns, beta and correlation."
             : "Explore valuation models and adjust their assumptions to compare estimated business values."}
         </p>
       </div>
@@ -23,7 +24,7 @@ export default function AnalysisModelsLab({ kind, symbol, onTickerChange }: {
       </div>
       {!symbol
         ? <p className="text-sm text-muted-foreground">Enter a ticker to view {title.toLowerCase()}.</p>
-        : kind === "analysis" ? <AnalysisTab key={symbol} symbol={symbol} /> : <ModelsTab key={symbol} symbol={symbol} />}
+        : kind === "analysis" ? <AnalysisTab key={symbol} symbol={symbol} onTickerChange={onTickerChange} riskContent={riskContent} /> : <ModelsTab key={symbol} symbol={symbol} />}
     </div>
   );
 }

@@ -14,8 +14,8 @@ import VolatilityView from "./VolatilityView";
 import RatiosView from "./RatiosView";
 import CorrelationView from "./CorrelationView";
 
-export default function RiskLab({ symbol, view, onViewChange, onTickerChange }: {
-  symbol?: string; view: RiskView; onViewChange: (v: RiskView) => void; onTickerChange: (s: string) => void;
+export default function RiskLab({ symbol, view, onViewChange, onTickerChange, embedded = false }: {
+  symbol?: string; view: RiskView; onViewChange: (v: RiskView) => void; onTickerChange: (s: string) => void; embedded?: boolean;
 }) {
   const sym = symbol ?? "";
   const q = useGetTickerPerformance(sym, { query: { enabled: !!sym, queryKey: getGetTickerPerformanceQueryKey(sym), staleTime: 600000, retry: 1 } });
@@ -32,14 +32,14 @@ export default function RiskLab({ symbol, view, onViewChange, onTickerChange }: 
 
   return (
     <div className="space-y-5" data-testid="panel-risk">
-      <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+      {!embedded && <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">Risk Analysis</p>
           <h1 className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl" data-testid="text-risk-symbol">{sym || "Choose a ticker"}</h1>
           <p className="mt-1 text-sm text-muted-foreground">Drawdowns, volatility, risk-adjusted returns and co-movement, with every formula shown.</p>
         </div>
         <div className="w-full md:max-w-md"><TickerSearch size="sm" onSelect={onTickerChange} buttonLabel="Analyze" placeholder="Analyze another ticker, e.g. MSFT" /></div>
-      </div>
+      </div>}
 
       {!sym ? (
         <div className="rounded-xl border border-dashed border-border bg-card p-10 text-center" data-testid="status-risk-no-ticker">
@@ -49,12 +49,12 @@ export default function RiskLab({ symbol, view, onViewChange, onTickerChange }: 
         </div>
       ) : (
         <Tabs value={view} onValueChange={(v) => onViewChange(v as RiskView)}>
-          <TabsList className="flex h-auto w-full flex-wrap justify-start gap-0.5 border border-border bg-card p-1 lg:inline-flex lg:w-auto">
+          {!embedded && <TabsList className="flex h-auto w-full flex-wrap justify-start gap-0.5 border border-border bg-card p-1 lg:inline-flex lg:w-auto">
             {(Object.keys(RISK_LABELS) as RiskView[]).map((k) => (
               <TabsTrigger key={k} value={k} data-testid={`tab-risk-${k}`} className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">{RISK_LABELS[k]}</TabsTrigger>
             ))}
-          </TabsList>
-          <div className="mt-5">
+          </TabsList>}
+          <div className={embedded ? "" : "mt-5"}>
             {q.isLoading ? (
               <div className="space-y-3 rounded-xl border border-border bg-card p-5" data-testid="status-risk-loading" aria-busy="true">
                 <Skeleton className="h-4 w-48" />

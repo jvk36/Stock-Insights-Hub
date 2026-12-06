@@ -1,3 +1,5 @@
+import { portfolioQueryOptions } from "@/lib/portfolio-query-policy";
+import { usePortfolioRefresh } from "@/hooks/use-portfolio-refresh";
 import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import { AlertTriangle, Clock, RefreshCw } from "lucide-react";
@@ -196,9 +198,9 @@ function Live({ p }: { p: MagicFormulaPortfolio }) {
 
 export function MagicFormulaView({ enabled }: { enabled: boolean }) {
   const q = useGetMagicFormulaPortfolio({ query: {
-    queryKey: getGetMagicFormulaPortfolioQueryKey(), enabled, staleTime: 60_000, refetchOnMount: "always", refetchIntervalInBackground: false,
-    refetchInterval: (query) => (query.state.data?.status === "pending" || query.state.data?.holdings.length === 0 ? 15_000 : 5 * 60_000),
+    queryKey: getGetMagicFormulaPortfolioQueryKey(), enabled, ...portfolioQueryOptions,
   } });
+  usePortfolioRefresh(q, enabled);
   const p = q.data;
   const scanning = p?.status === "pending" && !!p.rankingProgress;
   return (

@@ -1,3 +1,5 @@
+import { portfolioQueryOptions } from "@/lib/portfolio-query-policy";
+import { usePortfolioRefresh } from "@/hooks/use-portfolio-refresh";
 import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import { AlertTriangle, ChevronDown, Clock, RefreshCw } from "lucide-react";
@@ -230,7 +232,8 @@ function Live({ p }: { p: CloningPortfolio }) {
 }
 
 export function CloningView({ enabled }: { enabled: boolean }) {
-  const q = useGetCloningPortfolio({ query: { queryKey: getGetCloningPortfolioQueryKey(), enabled, staleTime: 60_000, refetchInterval: 5 * 60_000, refetchIntervalInBackground: false } });
+  const q = useGetCloningPortfolio({ query: { queryKey: getGetCloningPortfolioQueryKey(), enabled, ...portfolioQueryOptions } });
+  usePortfolioRefresh(q, enabled);
   const p = q.data;
   return (
     <>

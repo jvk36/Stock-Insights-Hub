@@ -2,6 +2,8 @@ import { useEffect } from "react";
 import { canAccessFeature } from "@workspace/api-zod/access-policy";
 import { Link, useLocation } from "wouter";
 import { MomentumView } from "@/components/momentum-portfolio";
+import { portfolioQueryOptions } from "@/lib/portfolio-query-policy";
+import { usePortfolioRefresh } from "@/hooks/use-portfolio-refresh";
 import { LazyView } from "@/components/lazy-portfolio";
 import { CloningView } from "@/components/cloning-portfolio";
 import { MagicFormulaView } from "@/components/magic-formula-portfolio";
@@ -177,10 +179,13 @@ export default function ModelPortfolios() {
     : location.startsWith("/model-portfolios/lazy") ? "lazy"
     : location.startsWith("/model-portfolios/momentum") ? "momentum" : "cloning";
   const isPremium = canAccessFeature(`portfolios.${tab}`, !loading && authState !== "unknown" && membership?.premium === true);
-  const live = { staleTime: 60_000, refetchInterval: 5 * 60_000, refetchIntervalInBackground: false, refetchOnMount: "always" as const, refetchOnWindowFocus: "always" as const };
+  const live = portfolioQueryOptions;
   const q = useGetBlindTrustPortfolio({ query: { queryKey: getGetBlindTrustPortfolioQueryKey(), enabled: isPremium && tab === "blind-trust", ...live } });
   const mq = useGetMomentumPortfolio({ query: { queryKey: getGetMomentumPortfolioQueryKey(), enabled: isPremium && tab === "momentum", ...live } });
   const lq = useGetLazyPortfolio({ query: { queryKey: getGetLazyPortfolioQueryKey(), enabled: isPremium && tab === "lazy", ...live } });
+  usePortfolioRefresh(q, isPremium && tab === "blind-trust");
+  usePortfolioRefresh(mq, isPremium && tab === "momentum");
+  usePortfolioRefresh(lq, isPremium && tab === "lazy");
   const p = q.data;
   useEffect(() => {
     const t = tab === "magic-formula" ? "Magic Formula Model Portfolio | Terminal" : tab === "cloning" ? "Cloning Model Portfolio | Terminal" : tab === "lazy" ? "Lazy Model Portfolio | Terminal" : tab === "momentum" ? "Momentum Model Portfolio | Terminal" : "Blind Trust Model Portfolio | Terminal";
@@ -198,6 +203,7 @@ export default function ModelPortfolios() {
         <div>
           <div className="flex items-center gap-3 mb-1"><Briefcase className="w-6 h-6 text-primary" /><h1 className="text-2xl font-bold tracking-tight">Algo-Portfolios</h1></div>
           <p className="text-sm text-muted-foreground">Rules-based, fully auditable hypothetical portfolios. Every number traces to a dated source or ledger entry.</p>
+          <p className="mt-1 text-xs text-muted-foreground">Snapshots are cached while you browse and update when the next scheduled portfolio action is due. Use Refresh for updated prices between scheduled actions.</p>
           <div className="mt-4 flex gap-1 overflow-x-auto border-b border-border" role="tablist">
             <Link href="/model-portfolios/cloning" role="tab" aria-selected={tab === "cloning"} data-testid="tab-cloning" className={tabCls(tab === "cloning")}>WhaleShadow</Link>
             <Link href="/model-portfolios/magic-formula" role="tab" aria-selected={tab === "magic-formula"} data-testid="tab-magic-formula" className={tabCls(tab === "magic-formula")}>Magic Formula</Link>

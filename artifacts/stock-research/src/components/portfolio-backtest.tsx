@@ -1,3 +1,4 @@
+import { portfolioQueryOptions } from "@/lib/portfolio-query-policy";
 import { useMemo, useState } from "react";
 import { AlertTriangle, Clock, RefreshCw } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -111,7 +112,11 @@ function Body({ b, strategy }: { b: ModelPortfolioBacktest; strategy: Strategy }
 }
 
 export function PortfolioBacktest({ strategy }: { strategy: Strategy }) {
-  const q = useGetModelPortfolioBacktest(strategy, { query: { queryKey: getGetModelPortfolioBacktestQueryKey(strategy), staleTime: 60 * 60_000 } });
+  const q = useGetModelPortfolioBacktest(strategy, { query: {
+    queryKey: getGetModelPortfolioBacktestQueryKey(strategy), ...portfolioQueryOptions,
+    // Incomplete historical imports must still be allowed to finish.
+    refetchInterval: (query) => query.state.data && query.state.data.status !== "complete" ? 60_000 : false,
+  } });
   const b = q.data;
   return (
     <section data-testid={`section-backtest-${strategy}`}>

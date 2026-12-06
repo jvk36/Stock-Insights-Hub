@@ -19,8 +19,7 @@ import InsiderActivityTab from "@/components/stock/InsiderActivityTab";
 import FundamentalSummary from "@/components/stock/FundamentalSummary";
 import ScreenerRatings from "@/components/stock/ScreenerRatings";
 import BuybacksTab from "@/components/stock/BuybacksTab";
-import AnalysisTab from "@/components/stock/AnalysisTab";
-import ModelsTab from "@/components/stock/ModelsTab";
+import AnalysisModelsLab from "@/components/stock/AnalysisModelsLab";
 import BoardLeadershipTab from "@/components/stock/BoardLeadershipTab";
 import IntrinsicValuation from "@/components/stock/IntrinsicValuation";
 import PerformanceLab, { parsePerformanceView } from "@/components/stock/performance/PerformanceLab";
@@ -69,9 +68,9 @@ function PremiumStockContent({ children, feature = "Valuation & Fundamentals res
   );
 }
 
-type LabValue = "valuation" | "performance" | "risk" | "portfolio";
+type LabValue = "valuation" | "performance" | "risk" | "analysis" | "models" | "portfolio";
 
-function LabTabs({ value, onChange, performance, risk, portfolio, children }: { value: LabValue; onChange: (v: LabValue) => void; performance: React.ReactNode; risk: React.ReactNode; portfolio: React.ReactNode; children: React.ReactNode }) {
+function LabTabs({ value, onChange, performance, risk, analysis, models, portfolio, children }: { value: LabValue; onChange: (v: LabValue) => void; performance: React.ReactNode; risk: React.ReactNode; analysis: React.ReactNode; models: React.ReactNode; portfolio: React.ReactNode; children: React.ReactNode }) {
   const trig = "rounded-none border-b-2 border-transparent px-4 py-2 data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none";
   return (
     <Tabs value={value} onValueChange={(v) => onChange(v as LabValue)} className="w-full">
@@ -81,12 +80,16 @@ function LabTabs({ value, onChange, performance, risk, portfolio, children }: { 
           <TabsTrigger value="valuation" data-testid="tab-valuation-fundamentals" className={trig}>Valuation & Fundamentals</TabsTrigger>
           <TabsTrigger value="performance" data-testid="tab-performance" className={trig}>Performance {isPremiumFeature("lab.performance") && <Lock className="ml-1.5 h-3 w-3" aria-label="Premium" />}</TabsTrigger>
           <TabsTrigger value="risk" data-testid="tab-risk-analysis" className={trig}>Risk Analysis {isPremiumFeature("lab.risk") && <Lock className="ml-1.5 h-3 w-3" aria-label="Premium" />}</TabsTrigger>
+          <TabsTrigger value="analysis" data-testid="tab-analysis" className={trig}>Analysis {isPremiumFeature("lab.valuation.analysis") && <Lock className="ml-1.5 h-3 w-3" aria-label="Premium" />}</TabsTrigger>
+          <TabsTrigger value="models" data-testid="tab-models" className={trig}>Models {isPremiumFeature("lab.valuation.models") && <Lock className="ml-1.5 h-3 w-3" aria-label="Premium" />}</TabsTrigger>
           <TabsTrigger value="portfolio" data-testid="tab-portfolio-tools" className={trig}>Portfolio Tools {isPremiumFeature("lab.portfolio") && <Lock className="ml-1.5 h-3 w-3" aria-label="Premium" />}</TabsTrigger>
         </TabsList>
       </div>
       <TabsContent value="valuation" className="mt-0">{children}</TabsContent>
       <TabsContent value="performance" className="mt-0">{value === "performance" && <PremiumStockContent feature="Performance">{performance}</PremiumStockContent>}</TabsContent>
       <TabsContent value="risk" className="mt-0">{value === "risk" && <PremiumStockContent feature="Risk Analysis">{risk}</PremiumStockContent>}</TabsContent>
+      <TabsContent value="analysis" className="mt-0">{value === "analysis" && <PremiumStockContent feature="Analysis" featureKey="lab.valuation.analysis">{analysis}</PremiumStockContent>}</TabsContent>
+      <TabsContent value="models" className="mt-0">{value === "models" && <PremiumStockContent feature="Models" featureKey="lab.valuation.models">{models}</PremiumStockContent>}</TabsContent>
       <TabsContent value="portfolio" className="mt-0">{value === "portfolio" && <PremiumStockContent feature="Portfolio Tools">{portfolio}</PremiumStockContent>}</TabsContent>
     </Tabs>
   );
@@ -101,7 +104,7 @@ export default function StockDetail() {
   const [, setLocation] = useLocation();
   const params = new URLSearchParams(search);
   const labParam = params.get("lab");
-  const lab: LabValue = labParam === "performance" ? "performance" : labParam === "risk" ? "risk" : labParam === "portfolio" ? "portfolio" : "valuation";
+  const lab: LabValue = labParam === "performance" ? "performance" : labParam === "risk" ? "risk" : labParam === "analysis" ? "analysis" : labParam === "models" ? "models" : labParam === "portfolio" ? "portfolio" : "valuation";
   const riskView = parseRiskView(params.get("risk"));
   const riskHref = (sym: string | undefined, v: RiskView) =>
     `${sym ? `/stock/${encodeURIComponent(sym)}` : "/stock"}?lab=risk&risk=${v}`;
@@ -112,7 +115,13 @@ export default function StockDetail() {
   const base = symbol ? `/stock/${encodeURIComponent(symbol)}` : "/stock";
   const perfHref = (sym: string | undefined, v: PerformanceView) =>
     `${sym ? `/stock/${encodeURIComponent(sym)}` : "/stock"}?lab=performance&performance=${v}`;
-  const setLab = (v: LabValue) => setLocation(v === "performance" ? perfHref(symbol, perfView) : v === "risk" ? riskHref(symbol, riskView) : v === "portfolio" ? portfolioHref(symbol, portfolioView) : base);
+  const setLab = (v: LabValue) => setLocation(v === "performance" ? perfHref(symbol, perfView) : v === "risk" ? riskHref(symbol, riskView) : v === "portfolio" ? portfolioHref(symbol, portfolioView) : v === "analysis" || v === "models" ? `${base}?lab=${v}` : base);
+  const modelSection = (kind: "analysis" | "models") => (
+    <AnalysisModelsLab kind={kind} symbol={symbol} onTickerChange={(s) => {
+      bump();
+      setLocation(`/stock/${encodeURIComponent(s)}?lab=${kind}`);
+    }} />
+  );
   const risk = (
     <RiskLab
       symbol={symbol}
@@ -138,8 +147,12 @@ export default function StockDetail() {
   );
   const seo = (
     <Seo
-      title={lab === "portfolio" ? (symbol ? `${symbol} Portfolio Tools | Risk & Returns Lab` : "Risk & Returns Lab: Portfolio Tools") : lab === "risk" ? (symbol ? `${symbol} Risk Analysis | Risk & Returns Lab` : "Risk & Returns Lab: Risk Analysis") : lab === "performance" ? (symbol ? `${symbol} Performance | Risk & Returns Lab` : "Risk & Returns Lab: Performance") : symbol ? `${symbol} Valuation & Fundamentals | Risk & Returns Lab` : "Risk & Returns Lab: Valuation & Fundamentals"}
-      description={lab === "portfolio"
+      title={lab === "analysis" || lab === "models" ? `${symbol ? `${symbol} ` : ""}${lab === "analysis" ? "Analysis" : "Models"} | Risk & Returns Lab` : lab === "portfolio" ? (symbol ? `${symbol} Portfolio Tools | Risk & Returns Lab` : "Risk & Returns Lab: Portfolio Tools") : lab === "risk" ? (symbol ? `${symbol} Risk Analysis | Risk & Returns Lab` : "Risk & Returns Lab: Risk Analysis") : lab === "performance" ? (symbol ? `${symbol} Performance | Risk & Returns Lab` : "Risk & Returns Lab: Performance") : symbol ? `${symbol} Valuation & Fundamentals | Risk & Returns Lab` : "Risk & Returns Lab: Valuation & Fundamentals"}
+      description={lab === "analysis"
+        ? `Analyze ${symbol ?? "any ticker"} with Moat, DCF and Reverse DCF to assess competitive advantages, estimated value and implied growth expectations.`
+        : lab === "models"
+        ? `Explore ${symbol ?? "any ticker"} valuation models and compare estimated business values with editable assumptions.`
+        : lab === "portfolio"
         ? "Build a multi-ticker portfolio with custom weights: analyze CAGR, volatility, max drawdown and Sharpe, view a correlation matrix heat map, backtest growth with optional rebalancing, simulate historical crises, and measure drawdown recovery times."
         : lab === "risk"
         ? `Analyze ${symbol ?? "any ticker"} risk: historical drawdowns and recovery times, volatility vs index ETFs, Sharpe, Sortino and Calmar ratios, beta to the S&P 500 and correlation.`
@@ -192,7 +205,7 @@ export default function StockDetail() {
         </header>
 
         <main className="flex-1 max-w-7xl mx-auto w-full px-4 py-6">
-          <LabTabs key={`lab-${symbol ?? ""}-${resetNonce}`} value={lab} onChange={setLab} performance={performance} risk={risk} portfolio={portfolio}>
+          <LabTabs key={`lab-${symbol ?? ""}-${resetNonce}`} value={lab} onChange={setLab} performance={performance} risk={risk} analysis={modelSection("analysis")} models={modelSection("models")} portfolio={portfolio}>
           <div className="flex items-center justify-center py-12">
           <motion.div
             initial={{ opacity: 0, y: 12 }}
@@ -264,7 +277,7 @@ export default function StockDetail() {
       </header>
 
       <main className="flex-1 max-w-7xl mx-auto w-full px-4 py-6">
-        <LabTabs key={`lab-${symbol ?? ""}-${resetNonce}`} value={lab} onChange={setLab} performance={performance} risk={risk} portfolio={portfolio}>
+        <LabTabs key={`lab-${symbol ?? ""}-${resetNonce}`} value={lab} onChange={setLab} performance={performance} risk={risk} analysis={modelSection("analysis")} models={modelSection("models")} portfolio={portfolio}>
         <div className="space-y-6">
         <div className="max-w-2xl"><TickerSearch size="sm" onNavigate={bump} /></div>
         {/* Top Section: Title & Price */}
@@ -310,8 +323,6 @@ export default function StockDetail() {
             <TabsTrigger value="board-leadership" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">Board & Leadership</TabsTrigger>
             <TabsTrigger value="buybacks" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">Buybacks</TabsTrigger>
             <TabsTrigger value="insider-activity" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">Insider Activity</TabsTrigger>
-            <TabsTrigger value="analysis" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">Analysis</TabsTrigger>
-            <TabsTrigger value="models" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">Models</TabsTrigger>
           </TabsList>
 
           <div className="mt-6">
@@ -364,13 +375,6 @@ export default function StockDetail() {
               <PremiumStockContent featureKey="lab.valuation.insider-activity"><InsiderActivityTab symbol={symbol!} /></PremiumStockContent>
             </TabsContent>
 
-            <TabsContent value="analysis" className="mt-0">
-              <PremiumStockContent featureKey="lab.valuation.analysis"><AnalysisTab symbol={symbol!} /></PremiumStockContent>
-            </TabsContent>
-
-            <TabsContent value="models" className="mt-0">
-              <PremiumStockContent featureKey="lab.valuation.models"><ModelsTab symbol={symbol!} /></PremiumStockContent>
-            </TabsContent>
           </div>
         </Tabs>
         </div>

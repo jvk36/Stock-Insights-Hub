@@ -47,13 +47,13 @@ export default function AnalysisTab({ symbol }: Props) {
           value="moat"
           className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground text-sm"
         >
-          Moat Analysis
+          Moat
         </TabsTrigger>
         <TabsTrigger
           value="dcf"
           className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground text-sm"
         >
-          DCF Valuation
+          DCF
         </TabsTrigger>
         <TabsTrigger
           value="reverse-dcf"

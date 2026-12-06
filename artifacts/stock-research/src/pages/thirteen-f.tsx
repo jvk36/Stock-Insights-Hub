@@ -909,8 +909,8 @@ export default function ThirteenFInsights() {
         {!slug && <TickerOwnershipLookup />}
 
         {/* Tabs */}
-        <Tabs value={activeView} onValueChange={(view) => setLocation(view === "activity" ? "/13f" : `/13f?view=${view}`)} className="w-full">
-          <TabsList className="bg-card border border-border h-auto p-1 flex-wrap justify-start">
+        <Tabs value={slug ? "activity" : activeView} onValueChange={(view) => setLocation(view === "activity" ? "/13f" : `/13f?view=${view}`)} className="w-full">
+          {!slug && <TabsList className="bg-card border border-border h-auto p-1 flex-wrap justify-start">
             <TabsTrigger
               value="activity"
               className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground text-sm"
@@ -922,7 +922,7 @@ export default function ThirteenFInsights() {
             <TabsTrigger value="sells" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground text-sm">Top Sells (%)</TabsTrigger>
             <TabsTrigger value="stats" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground text-sm">Summary Stats</TabsTrigger>
             <TabsTrigger value="portfolio" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground text-sm">Summary Portfolio</TabsTrigger>
-          </TabsList>
+          </TabsList>}
 
           <div className="mt-6">
             <TabsContent value="activity" className="mt-0">

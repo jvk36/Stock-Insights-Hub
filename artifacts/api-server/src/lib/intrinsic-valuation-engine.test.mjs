@@ -114,21 +114,21 @@ test("missing quarters are not silently included in rolling TTM windows", () => 
   assert.equal(rows.find(q => q.date === "2023-12-31").fairValue, 34);
 });
 
-test("undefined signed-endpoint CAGR does not invent growth, but negative earnings are valued at 15x", () => {
+test("undefined signed-endpoint CAGR and negative EPS nodes are incalculable rather than returning negative fair values", () => {
   const lossStart = flat.map((q, i) => ({ ...q, eps: i < 4 ? -1 : 1 }));
   const initial = intrinsicValuationHistory(lossStart, null, "2025-01-15")[15];
   assert.equal(initial.fairValue, null);
-  assert.match(initial.unavailableReason, /starting EPS/);
+  assert.match(initial.unavailableReason, /starting EPS/i);
   const allLoss = intrinsicValuationHistory(flat.map(q => ({ ...q, eps: -1 })), null, "2025-01-15");
   assert.equal(allLoss[15].growthPercent, null);
-  assert.equal(allLoss[15].targetPe, 15);
-  assert.equal(allLoss[15].fairValue, -60);
-  assert.equal(allLoss[15].unavailableReason, null);
+  assert.equal(allLoss[15].targetPe, null);
+  assert.equal(allLoss[15].fairValue, null);
+  assert.match(allLoss[15].unavailableReason, /negative/i);
   const latest = intrinsicValuationHistory(flat, { date: "2025-03-31", eps: -20 }, "2025-02-01").at(-1);
   assert.equal(latest.blendedEps, -6.5);
-  assert.equal(latest.fairValue, -97.5);
-  assert.equal(latest.targetPe, 15);
-  assert.equal(latest.unavailableReason, null);
+  assert.equal(latest.fairValue, null);
+  assert.equal(latest.targetPe, null);
+  assert.match(latest.unavailableReason, /negative/i);
 });
 
 test("negative endpoint growth uses 15x throughout, including the latest blended EPS", () => {
@@ -170,7 +170,7 @@ test("extreme growth is capped in every range and short EPS histories stay unava
   const short = intrinsicValuationWindow(history, "2024-06-01");
   assert.equal(short.at(-1).growthPercent, null);
   assert.equal(short.at(-1).fairValue, null);
-  assert.match(short.at(-1).unavailableReason, /at least one year/);
+  assert.match(short.at(-1).unavailableReason, /at least one year/i);
 });
 
 test("a single EPS endpoint cannot establish CAGR; zero ending EPS supports -100% growth", () => {

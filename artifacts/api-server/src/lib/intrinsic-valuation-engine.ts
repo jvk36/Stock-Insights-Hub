@@ -25,21 +25,38 @@ export function intrinsicValuationWindow(
   const last = endpoints.at(-1);
   const years = first && last ? (Date.parse(last.date) - Date.parse(first.date)) / (365.25 * DAY) : 0;
   // A signed/zero starting EPS or negative ending EPS has no conventional
-  // earnings CAGR. Loss-making nodes still receive the explicit 15x override.
+  // earnings CAGR. Negative-EPS nodes are incalculable rather than negative.
   const growth = years >= 1 && first?.blendedEps != null && first.blendedEps > 0
     && last?.blendedEps != null && last.blendedEps >= 0
     ? ((last.blendedEps / first.blendedEps) ** (1 / years) - 1) * 100 : null;
   const g = growth != null && !Number.isNaN(growth) ? Math.min(growth, 30) : null;
+  const cagrUnavailableReason = years < 1
+    ? "At least one year between comparable EPS observations is required to calculate endpoint EPS CAGR."
+    : first?.blendedEps == null || first.blendedEps <= 0
+      ? "Starting EPS in the selected range is non-positive, so endpoint EPS CAGR cannot be computed."
+      : last?.blendedEps == null || last.blendedEps < 0
+        ? "Ending EPS in the selected range is negative, so endpoint EPS CAGR cannot be computed."
+        : "Endpoint EPS CAGR could not be computed for the selected range.";
   return rows.map(p => {
     const eps = p.blendedEps;
-    const pe = eps != null && eps < 0 ? 15 : intrinsicTargetPe(g);
-    const reason = eps == null ? p.unavailableReason
-      : pe == null ? "Endpoint EPS CAGR requires at least one year between comparable observations, a positive starting EPS and a nonnegative ending EPS."
-      : null;
+    if (eps == null) {
+      return {
+        ...p, growthPercent: g, targetPe: null, fairValue: null,
+        unavailableReason: p.unavailableReason,
+      };
+    }
+    if (eps < 0) {
+      return {
+        ...p, growthPercent: g, targetPe: null, fairValue: null,
+        unavailableReason: "EPS is negative, so an earnings-multiple fair value would be negative.",
+      };
+    }
+    const pe = intrinsicTargetPe(g);
+    const fairValue = pe != null ? eps * pe : null;
     return {
       ...p, growthPercent: g, targetPe: pe,
-      fairValue: eps != null && pe != null ? eps * pe : null,
-      unavailableReason: reason,
+      fairValue: fairValue != null && fairValue >= 0 ? fairValue : null,
+      unavailableReason: pe == null ? cagrUnavailableReason : null,
     };
   });
 }

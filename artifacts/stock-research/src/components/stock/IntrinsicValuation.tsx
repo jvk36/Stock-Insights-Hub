@@ -62,13 +62,13 @@ function IntrinsicValuationIntro() {
         </div>
         <div className="rounded-lg border border-border bg-muted/30 p-4 font-mono text-xs space-y-1.5" data-testid="text-formula">
           <p className="text-muted-foreground uppercase tracking-wider text-[10px]">Target P/E, g = endpoint EPS CAGR (pct. points)</p>
-          <p>g &lt; 0 or EPS &lt; 0 → 15</p>
+          <p>g &lt; 0 (EPS ≥ 0) → 15</p>
           <p>0 ≤ g &lt; 5 &nbsp;&nbsp;→ MIN(15, 8.5 + 2g)</p>
           <p>5 ≤ g ≤ 15 &nbsp;&nbsp;→ 15</p>
           <p>g &gt; 15 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ MIN(g, 30)</p>
           <p className="pt-1 border-t border-border">Fair value = EPS × target P/E</p>
-          <p className="text-muted-foreground">Negative EPS × 15 → negative fair value</p>
-          <p className="text-muted-foreground">Undefined CAGR leaves positive-EPS nodes unavailable.</p>
+          <p className="text-muted-foreground">Negative EPS → Incalculable (negative fair values are not shown)</p>
+          <p className="text-muted-foreground">Undefined CAGR leaves affected nodes incalculable.</p>
         </div>
       </CardContent>
     </Card>
@@ -187,6 +187,8 @@ export default function IntrinsicValuation({ symbol }: { symbol: string }) {
   }
 
   const data = val.data;
+  const latestIncalculable = latest?.fairValue == null;
+  const latestReason = latest?.unavailableReason ?? "Fair value cannot be calculated for the selected range.";
 
   return (
     <div className="space-y-6">
@@ -195,18 +197,28 @@ export default function IntrinsicValuation({ symbol }: { symbol: string }) {
       {/* Summary */}
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-5">
         {[
-          { k: "Latest estimate", v: usd(latest?.fairValue), id: "fair" },
-          { k: "Reported TTM EPS", v: usd(latest?.reportedTtmEps), id: "ttm-eps" },
-          { k: "Last close", v: usd(lastClose), id: "close" },
-          { k: "Price vs curve", v: gap == null ? "—" : `${gap > 0 ? "+" : ""}${gap.toFixed(1)}%`, id: "gap" },
-          { k: "Target P/E", v: latest?.targetPe != null ? `${latest.targetPe.toFixed(1)}x` : "—", id: "pe" },
+          { k: "Latest estimate", v: latestIncalculable ? "Incalculable" : usd(latest?.fairValue), id: "fair", invalid: latestIncalculable },
+          { k: "Reported TTM EPS", v: usd(latest?.reportedTtmEps), id: "ttm-eps", invalid: false },
+          { k: "Last close", v: usd(lastClose), id: "close", invalid: false },
+          { k: "Price vs curve", v: gap == null ? "—" : `${gap > 0 ? "+" : ""}${gap.toFixed(1)}%`, id: "gap", invalid: false },
+          { k: "Target P/E", v: latest?.targetPe != null ? `${latest.targetPe.toFixed(1)}x` : "—", id: "pe", invalid: false },
         ].map((s) => (
           <div key={s.id} className="rounded-lg border border-border bg-card p-4">
             <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{s.k}</p>
-            <p className="mt-1 text-2xl font-mono font-bold" data-testid={`text-intrinsic-${s.id}`}>{s.v}</p>
+            <p className={`mt-1 text-2xl font-mono font-bold ${s.invalid ? "text-destructive" : ""}`} data-testid={`text-intrinsic-${s.id}`}>{s.v}</p>
           </div>
         ))}
       </div>
+
+      {latestIncalculable && (
+        <div className="flex gap-3 items-start p-4 rounded-lg bg-destructive/10 border border-destructive/20" data-testid="status-intrinsic-incalculable">
+          <AlertTriangle className="w-5 h-5 text-destructive mt-0.5 shrink-0" />
+          <div>
+            <p className="font-semibold text-destructive">Incalculable</p>
+            <p className="text-sm text-muted-foreground mt-1">{latestReason}</p>
+          </div>
+        </div>
+      )}
 
       {/* Chart */}
       <Card>
@@ -306,8 +318,8 @@ export default function IntrinsicValuation({ symbol }: { symbol: string }) {
                           {r.close != null && <p>Price {usd(r.close)}</p>}
                           {p && (
                             <>
-                              <p style={{ color: CURVE }}>
-                                {p.isBlended ? "Latest estimate" : "Fair value"} {usd(p.fairValue)}
+                              <p style={{ color: p.fairValue == null ? undefined : CURVE }} className={p.fairValue == null ? "text-destructive font-semibold" : undefined}>
+                                {p.isBlended ? "Latest estimate" : "Fair value"} {p.fairValue == null ? "Incalculable" : usd(p.fairValue)}
                               </p>
                               <p className="text-muted-foreground">Period end {fmtDate(p.periodEnd)}</p>
                               <p style={{ color: EPS }}>EPS used (USD/share) {num(p.blendedEps)}</p>
@@ -371,7 +383,13 @@ export default function IntrinsicValuation({ symbol }: { symbol: string }) {
                 )}
                 <dt className="text-muted-foreground">Range EPS CAGR</dt><dd className="text-right">{selectedPoint.growthPercent == null ? "—" : `${selectedPoint.growthPercent.toFixed(2)}%`}</dd>
                 <dt className="text-muted-foreground">Target P/E</dt><dd className="text-right">{selectedPoint.targetPe == null ? "—" : `${selectedPoint.targetPe.toFixed(2)}x`}</dd>
-                <dt className="text-muted-foreground border-t border-border pt-1.5">Fair value</dt><dd className="text-right border-t border-border pt-1.5 font-bold" style={{ color: CURVE }}>{usd(selectedPoint.fairValue)}</dd>
+                <dt className="text-muted-foreground border-t border-border pt-1.5">Fair value</dt>
+                <dd
+                  className={`text-right border-t border-border pt-1.5 font-bold ${selectedPoint.fairValue == null ? "text-destructive" : ""}`}
+                  style={selectedPoint.fairValue != null ? { color: CURVE } : undefined}
+                >
+                  {selectedPoint.fairValue == null ? "Incalculable" : usd(selectedPoint.fairValue)}
+                </dd>
                 {selectedPoint.unavailableReason && <dd className="col-span-2 text-xs text-destructive pt-1">{selectedPoint.unavailableReason}</dd>}
               </dl>
             )}
@@ -426,7 +444,12 @@ export default function IntrinsicValuation({ symbol }: { symbol: string }) {
                   <td>{num(p.isBlended ? p.blendedEps : p.reportedTtmEps)}</td>
                   <td>{p.growthPercent == null ? "—" : `${p.growthPercent.toFixed(1)}%`}</td>
                   <td>{p.targetPe == null ? "—" : `${p.targetPe.toFixed(1)}x`}</td>
-                  <td style={{ color: p.fairValue != null ? CURVE : undefined }}>{usd(p.fairValue)}</td>
+                  <td
+                    className={p.fairValue == null && p.unavailableReason ? "text-destructive font-medium" : undefined}
+                    style={{ color: p.fairValue != null ? CURVE : undefined }}
+                  >
+                    {p.fairValue != null ? usd(p.fairValue) : p.unavailableReason ? "Incalculable" : "—"}
+                  </td>
                   <td className="pl-4 text-left text-muted-foreground max-w-[260px] truncate" title={p.unavailableReason ?? ""}>
                     {p.unavailableReason ?? (p.isBlended ? "Avg of reported & projected TTM" : "")}
                   </td>

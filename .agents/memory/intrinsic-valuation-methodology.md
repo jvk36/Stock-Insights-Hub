@@ -11,9 +11,9 @@ The latest point averages reported TTM EPS with projected TTM EPS incorporating 
 
 **Why:** This preserves the annual earnings basis while applying the clarified first/last plotted EPS rule consistently.
 
-Negative growth or negative EPS uses a 15× multiple; negative fair values must not be suppressed.
+Negative growth with non-negative EPS uses a 15× multiple. Negative EPS (or any node that would produce a negative fair value) must be reported as Incalculable with the reason, rather than displaying a negative fair value.
 
-**Why:** The user explicitly requested EPS × 15 for negative growth and negative earnings, allowing fair value below zero.
+**Why:** The user initially allowed negative fair values, then explicitly updated the requirement for Intrinsic Valuation, Owner's Earnings, and Residual Income to report Incalculable rather than showing a negative value and indicate why.
 
 Growth used in intrinsic valuation must be capped at 30% regardless of the selected timeframe. Insufficient comparable history must not produce misleading annualized growth.
 

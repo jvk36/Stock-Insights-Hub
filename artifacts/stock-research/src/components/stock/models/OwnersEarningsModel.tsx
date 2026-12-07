@@ -63,11 +63,33 @@ export default function OwnersEarningsModel({ data, currentPrice }: Props) {
       (wcChange ?? 0) -
       maintCapex;
 
-    const ownersEarningsPerShare = data.sharesOutstanding != null && data.sharesOutstanding > 0
-      ? ownersEarnings / data.sharesOutstanding : null;
+    if (ownersEarnings < 0) {
+      return {
+        incalculable: true as const,
+        ownersEarnings,
+        reason: `Owner's Earnings is negative (${fmtB(ownersEarnings)}), which would produce a negative fair value. This model requires non-negative Owner's Earnings.`,
+      };
+    }
 
-    const fairValue = ownersEarningsPerShare != null ? ownersEarningsPerShare * multiplier : null;
-    const upside = currentPrice != null && fairValue != null
+    if (data.sharesOutstanding == null || data.sharesOutstanding <= 0) {
+      return {
+        incalculable: true as const,
+        ownersEarnings,
+        reason: "Shares outstanding is unavailable or non-positive, so per-share fair value cannot be calculated.",
+      };
+    }
+
+    if (!Number.isFinite(multiplier) || multiplier <= 0) {
+      return {
+        incalculable: true as const,
+        ownersEarnings,
+        reason: "Earnings multiplier must be greater than zero.",
+      };
+    }
+
+    const ownersEarningsPerShare = ownersEarnings / data.sharesOutstanding;
+    const fairValue = ownersEarningsPerShare * multiplier;
+    const upside = currentPrice != null && currentPrice > 0
       ? ((fairValue - currentPrice) / currentPrice) * 100 : null;
 
     return {
@@ -155,7 +177,7 @@ export default function OwnersEarningsModel({ data, currentPrice }: Props) {
                   );
                 })}
 
-                {result.incalculable === false && (
+                {"ownersEarnings" in result && result.ownersEarnings != null && (
                   <div className="flex items-center justify-between pt-3 mt-1 border-t-2 border-border">
                     <span className="font-semibold text-sm">= Owner's Earnings (Total)</span>
                     <span className={`font-mono font-bold text-lg ${result.ownersEarnings >= 0 ? "text-primary" : "text-destructive"}`}>

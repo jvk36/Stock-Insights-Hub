@@ -79,9 +79,21 @@ export default function RivModel({ data, currentPrice }: Props) {
       totalPVRI += pvRI_t;
       rows.push({ t, bvps: bvt, eps: eps_t, equityCharge: equityCharge_t, ri: ri_t, df, pvRI: pvRI_t });
       bvt = bvt + eps_t;
+      if (bvt <= 0 && t < n) {
+        return {
+          incalculable: true as const,
+          reason: `Return on Equity (ROE) is ${fmtPct(roe0 * 100)}, which wipes out book value per share (${fmt(bv0)}) by year ${t} and prevents a valid multi-year projection.`,
+        };
+      }
     }
 
     const intrinsicValue = bv0 + totalPVRI;
+    if (!Number.isFinite(intrinsicValue) || intrinsicValue < 0) {
+      const reason = roe0 < 0
+        ? `Return on Equity (ROE) is negative (${fmtPct(roe0 * 100)}), causing projected residual income (${fmt(totalPVRI)} PV over ${n} years) to exceed book value per share (${fmt(bv0)}) and produce a negative intrinsic value (${fmt(intrinsicValue)}).`
+        : `Projected negative residual income (${fmt(totalPVRI)} PV over ${n} years at a ${fmtPct(discountRate)} discount rate vs. ${fmtPct(roe0 * 100)} ROE) exceeds book value per share (${fmt(bv0)}), resulting in a negative intrinsic value (${fmt(intrinsicValue)}).`;
+      return { incalculable: true as const, reason };
+    }
     const upside = currentPrice != null ? ((intrinsicValue - currentPrice) / currentPrice) * 100 : null;
     const pvRIShare = totalPVRI;
     const bvShare = bv0;

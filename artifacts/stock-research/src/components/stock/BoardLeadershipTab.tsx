@@ -97,6 +97,10 @@ export default function BoardLeadershipTab({ symbol }: { symbol: string }) {
         </div>
       </div>
 
+      <p className="text-xs leading-relaxed text-muted-foreground" data-testid="board-source-note">
+        {data.coverage.note}
+      </p>
+
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
         <div className="xl:col-span-2 space-y-6">
           {/* Executive Leadership */}
@@ -181,7 +185,7 @@ export default function BoardLeadershipTab({ symbol }: { symbol: string }) {
             {!data.coverage.boardRosterAvailable && (
                <div className="px-4 py-3 bg-secondary/30 text-secondary-foreground text-xs border-b border-border flex items-start gap-2">
                  <AlertCircle className="w-4 h-4 shrink-0" />
-                 <span>Detailed board roster is currently unavailable. Displaying best available proxy data.</span>
+                 <span>A verified board roster is currently unavailable from the public sources checked. Available leadership information is shown below.</span>
                </div>
             )}
 
@@ -221,7 +225,7 @@ export default function BoardLeadershipTab({ symbol }: { symbol: string }) {
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-center gap-1.5">
-                          {member.upForElection ? (
+                          {member.electionYear == null ? null : member.upForElection ? (
                             <span className="w-2 h-2 rounded-full bg-destructive" title="Up for election"></span>
                           ) : (
                             <span className="w-2 h-2 rounded-full bg-success" title="Not up for election"></span>

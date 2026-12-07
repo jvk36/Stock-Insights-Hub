@@ -50,3 +50,9 @@ Classify DFAN14A and contested-solicitation forms as activist campaign signals, 
 **Why:** PX14A6G commonly contains exempt-solicitation advocacy for an individual shareholder proposal. Labeling every such filing as a campaign against the company creates misleading activist alerts.
 
 **How to apply:** Use non-management contested-proxy forms for campaign discovery, source every campaign to its filing, and describe status cautiously from filing recency or explicit settlement/withdrawal language.
+
+Missing proxy rosters should fall back to SEC annual reports and IPO registration/prospectus filings, then official company governance pages. Prefer a verified current company board section over an older IPO snapshot.
+
+**Why:** The user explicitly requested these public sources for companies without proxy-based board coverage, including recent IPOs. An IPO director table can be complete without reporting Director Since.
+
+**How to apply:** Keep explicit directors and board chairs, not every officer. Distinguish directors from benefit-trust trustees. Source and date the roster, label SEC snapshots as filed, and leave unknown tenure, independence and election information blank. A registration-statement roster is not an annual-meeting election slate. Treat blocked official pages as unavailable, never as evidence.

@@ -2,6 +2,8 @@ import * as cheerio from "cheerio";
 import YahooFinance from "yahoo-finance2";
 import { execFile, execSync } from "node:child_process";
 import { logger } from "./logger";
+import { parseFilingBoardRoster } from "./board-roster-parser";
+import { findOfficialBoard } from "./official-board-source";
 
 const yahooFinance = new YahooFinance({ suppressNotices: ["yahooSurvey"] });
 const SEC_USER_AGENT = "Stock Research Platform research@example.com";
@@ -1182,6 +1184,11 @@ export async function getBoardLeadership(
         const candidateSubmissions = await response.json() as SecSubmissions;
         const candidateFilings = submissionFilings(candidateSubmissions);
         const candidateProxy = candidateFilings.find((filing) => filing.form === "DEF 14A");
+        if (!filingSubmissions) {
+          filingCik = candidateCik;
+          filingSubmissions = candidateSubmissions;
+          filings = candidateFilings;
+        }
         if (!candidateProxy) continue;
         filingCik = candidateCik;
         filingSubmissions = candidateSubmissions;
@@ -1279,7 +1286,7 @@ export async function getBoardLeadership(
   );
 
   const electionYear = proxyFiling ? Number(proxyFiling.filingDate.slice(0, 4)) : new Date().getUTCFullYear();
-  const boardMembers = proxy$ && Number.isFinite(electionYear)
+  let boardMembers = proxy$ && Number.isFinite(electionYear)
     ? parseBoardMembers(
         proxy$,
         ownership,
@@ -1288,6 +1295,63 @@ export async function getBoardLeadership(
         executives.map((executive) => executive.name),
       )
     : [];
+  let boardSource: BoardLeadershipData["sources"][number] | null = null;
+  let boardSourceDate: string | null = null;
+  if (boardMembers.length === 0) {
+    // Some proxy/annual-report/IPO tables state director roles but omit tenure.
+    // Missing Director Since must not suppress a verified board member.
+    const genericProxyMembers = proxyHtml ? parseFilingBoardRoster(proxyHtml) : [];
+    if (genericProxyMembers.length) {
+      boardMembers = genericProxyMembers;
+      boardSourceDate = proxyFiling?.filingDate ?? null;
+    }
+    const candidates = filings
+      .filter(f => /^(?:10-K(?:\/A)?|20-F(?:\/A)?|S-1(?:\/A)?|F-1(?:\/A)?|424B4)$/.test(f.form))
+      .sort((a, b) => b.filingDate.localeCompare(a.filingDate))
+      .slice(0, 4);
+    if (!boardMembers.length && filingCik) {
+      for (const filing of candidates) {
+        try {
+          const response = await fetchSec(documentUrl(filingCik, filing));
+          if (!response.ok) continue;
+          const members = parseFilingBoardRoster(await response.text());
+          if (!members.length) continue;
+          boardMembers = members;
+          boardSourceDate = filing.filingDate;
+          boardSource = {
+            label: `SEC ${filing.form} board roster (as filed)`,
+            filingDate: filing.filingDate,
+            url: documentUrl(filingCik, filing),
+          };
+          break;
+        } catch (err) {
+          logger.warn({ err, symbol, form: filing.form }, "Board roster filing fallback unavailable");
+        }
+      }
+    }
+    // Prefer a current official board section over an older IPO snapshot.
+    const official = await findOfficialBoard(quoteSummary.assetProfile?.website).catch((err: unknown) => {
+      logger.warn({ err, symbol }, "Official company board lookup unavailable");
+      return null;
+    });
+    if (official) {
+      boardMembers = official.members;
+      boardSourceDate = new Date().toISOString().slice(0, 10);
+      boardSource = {
+        label: `Official company board roster (retrieved ${boardSourceDate})`,
+        filingDate: null,
+        url: official.url,
+      };
+    }
+    // Enrich only confirmed directors. Never promote all executives to the board.
+    for (const member of boardMembers) {
+      const ownershipRecord = findOwnership(ownership, member.name);
+      member.sharesOwned = ownershipRecord?.shares ?? null;
+      if (member.directorSince != null && boardSourceDate) {
+        member.tenureYears = Math.max(0, Number(boardSourceDate.slice(0, 4)) - member.directorSince);
+      }
+    }
+  }
   const activist = filingCik
     ? await parseActivistCampaigns(filingCik, filings)
     : { campaigns: [], reviewed: 0 };
@@ -1301,7 +1365,7 @@ export async function getBoardLeadership(
       ? "Recent SEC non-management proxy filings indicate an active or recently active campaign. Review the filing links for the latest position."
       : "Historical non-management proxy activity was found, but no recent campaign filing appears in the reviewed SEC company feed.";
 
-  const dataAsOf = proxyFiling?.filingDate ??
+  const dataAsOf = boardSourceDate ?? proxyFiling?.filingDate ??
     quoteSummary.assetProfile?.compensationAsOfEpochDate?.toISOString().slice(0, 10) ??
     new Date().toISOString().slice(0, 10);
   const value: BoardLeadershipData = {
@@ -1313,6 +1377,7 @@ export async function getBoardLeadership(
     activistCampaigns: activist.campaigns,
     activistSummary,
     sources: [
+      ...(boardSource ? [boardSource] : []),
       {
         label: "Yahoo Finance company leadership",
         filingDate: quoteSummary.assetProfile?.compensationAsOfEpochDate?.toISOString().slice(0, 10) ?? null,
@@ -1336,13 +1401,15 @@ export async function getBoardLeadership(
         executives.some((executive) => executive.compensation.total != null),
       boardRosterAvailable: boardMembers.length > 0,
       activistFilingsReviewed: activist.reviewed,
-      note: proxy$
+      note: boardSource
+        ? `Board membership uses the linked ${boardSource.label}. SEC rosters are historical snapshots as of their filing dates; official pages are dated by retrieval. Unreported tenure, independence and election details remain unavailable. Executive compensation and ownership may have separate reporting dates.`
+        : proxy$
         ? "Compensation, board tenure, and election details use the latest proxy statement. Ownership uses a newer matched SEC Form 4 direct balance when available, otherwise proxy beneficial ownership. Current titles are supplemented by Yahoo Finance."
         : "SEC proxy details were unavailable, so leadership coverage is limited to current Yahoo Finance records.",
     },
   };
 
-  const cacheTtl = proxyFiling && proxy$ == null ? INCOMPLETE_CACHE_TTL_MS : CACHE_TTL_MS;
+  const cacheTtl = boardMembers.length === 0 || (proxyFiling && proxy$ == null) ? INCOMPLETE_CACHE_TTL_MS : CACHE_TTL_MS;
   responseCache.set(cacheKey, { expiresAt: Date.now() + cacheTtl, value });
   return value;
 }

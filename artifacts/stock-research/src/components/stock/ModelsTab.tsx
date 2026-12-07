@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLocation, useSearch } from "wouter";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useGetStockModels } from "@workspace/api-client-react";
 import GrahamModel from "./models/GrahamModel";
@@ -17,7 +17,18 @@ interface Props {
 }
 
 export default function ModelsTab({ symbol, intrinsicContent }: Props) {
-  const [activeModel, setActiveModel] = useState("intrinsic-valuation");
+  const search = useSearch();
+  const [, setLocation] = useLocation();
+  const params = new URLSearchParams(search);
+  const requestedModel = params.get("model");
+  const activeModel = ["intrinsic-valuation", "graham", "katsenelson", "evebit", "epv", "owners", "riv", "nav", "ddm"].includes(requestedModel ?? "")
+    ? requestedModel! : "intrinsic-valuation";
+  const setActiveModel = (model: string) => {
+    const next = new URLSearchParams(search);
+    next.set("lab", "models");
+    next.set("model", model);
+    setLocation(`/stock/${encodeURIComponent(symbol)}?${next}`, { replace: true });
+  };
   const { data, isLoading, error } = useGetStockModels(symbol, {
     query: { enabled: activeModel !== "intrinsic-valuation" },
   });

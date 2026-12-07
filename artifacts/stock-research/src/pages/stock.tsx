@@ -2,7 +2,7 @@ import { useParams, Link, useSearch, useLocation } from "wouter";
 import { Lock, Search, TrendingUp } from "lucide-react";
 import { useMembership } from "@/lib/membership";
 import { isPremiumFeature } from "@workspace/api-zod/access-policy";
-import { useState } from "react";
+import { fundamentalView, labTickerHref } from "@/lib/lab-navigation";
 import Seo from "@/components/Seo";
 import TickerSearch from "@/components/stock/TickerSearch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -91,12 +91,16 @@ function LabTabs({ value, onChange, performance, analysis, models, portfolio, ch
 
 export default function StockDetail() {
   const { symbol } = useParams<{ symbol?: string }>();
-  // Bumped on every View Insights submit so re-submitting the same ticker still resets to Overview.
-  const [resetNonce, setResetNonce] = useState(0);
-  const bump = () => setResetNonce((n) => n + 1);
   const search = useSearch();
   const [, setLocation] = useLocation();
   const params = new URLSearchParams(search);
+  const fundamentalsView = fundamentalView(search);
+  const changeTicker = (nextSymbol: string) => setLocation(labTickerHref(nextSymbol, search));
+  const changeFundamentalsView = (view: string) => {
+    const next = new URLSearchParams(search);
+    next.set("fundamentals", view);
+    setLocation(`${base}?${next}`, { replace: true });
+  };
   const labParam = params.get("lab");
   // Old Risk Analysis links now open the corresponding tool inside Analysis.
   const lab: LabValue = labParam === "performance" ? "performance" : labParam === "risk" || labParam === "analysis" ? "analysis" : labParam === "models" ? "models" : labParam === "portfolio" ? "portfolio" : "valuation";
@@ -109,19 +113,7 @@ export default function StockDetail() {
     `${sym ? `/stock/${encodeURIComponent(sym)}` : "/stock"}?lab=performance&performance=${v}`;
   const setLab = (v: LabValue) => setLocation(v === "performance" ? perfHref(symbol, perfView) : v === "portfolio" ? portfolioHref(symbol, portfolioView) : v === "analysis" || v === "models" ? `${base}?lab=${v}` : base);
   const modelSection = (kind: "analysis" | "models") => (
-    <AnalysisModelsLab kind={kind} symbol={symbol} riskContent={(children) => <PremiumStockContent feature="Risk Analysis">{children}</PremiumStockContent>} intrinsicContent={(children) => <PremiumStockContent feature="Intrinsic Valuation" featureKey="lab.valuation.intrinsic-valuation">{children}</PremiumStockContent>} onTickerChange={(s) => {
-      bump();
-      const next = new URLSearchParams();
-      next.set("lab", kind);
-      if (kind === "analysis") {
-        if (params.get("analysis")) next.set("analysis", params.get("analysis")!);
-        else if (labParam === "risk") {
-          next.set("lab", "risk");
-          if (params.get("risk")) next.set("risk", params.get("risk")!);
-        }
-      }
-      setLocation(`/stock/${encodeURIComponent(s)}?${next}`);
-    }} />
+    <AnalysisModelsLab kind={kind} symbol={symbol} riskContent={(children) => <PremiumStockContent feature="Risk Analysis">{children}</PremiumStockContent>} intrinsicContent={(children) => <PremiumStockContent feature="Intrinsic Valuation" featureKey="lab.valuation.intrinsic-valuation">{children}</PremiumStockContent>} onTickerChange={changeTicker} />
   );
   const portfolio = (
     <PortfolioTools
@@ -196,7 +188,7 @@ export default function StockDetail() {
         </header>
 
         <main className="flex-1 max-w-7xl mx-auto w-full px-4 py-6">
-          <LabTabs key={`lab-${symbol ?? ""}-${resetNonce}`} value={lab} onChange={setLab} performance={performance} analysis={modelSection("analysis")} models={modelSection("models")} portfolio={portfolio}>
+          <LabTabs key={`lab-${symbol ?? ""}`} value={lab} onChange={setLab} performance={performance} analysis={modelSection("analysis")} models={modelSection("models")} portfolio={portfolio}>
           <div className="flex items-center justify-center py-12">
           <motion.div
             initial={{ opacity: 0, y: 12 }}
@@ -217,7 +209,7 @@ export default function StockDetail() {
               fundamentals, analyst ratings, and more.
             </p>
 
-            <div className="mt-8"><TickerSearch autoFocus onNavigate={bump} /></div>
+            <div className="mt-8"><TickerSearch autoFocus onSelect={changeTicker} /></div>
 
             <p className="mt-4 text-xs text-muted-foreground">
               Pick a suggestion or type any ticker and press Enter
@@ -268,9 +260,9 @@ export default function StockDetail() {
       </header>
 
       <main className="flex-1 max-w-7xl mx-auto w-full px-4 py-6">
-        <LabTabs key={`lab-${symbol ?? ""}-${resetNonce}`} value={lab} onChange={setLab} performance={performance} analysis={modelSection("analysis")} models={modelSection("models")} portfolio={portfolio}>
+        <LabTabs key={`lab-${symbol ?? ""}`} value={lab} onChange={setLab} performance={performance} analysis={modelSection("analysis")} models={modelSection("models")} portfolio={portfolio}>
         <div className="space-y-6">
-        <div className="max-w-2xl"><TickerSearch size="sm" onNavigate={bump} /></div>
+        <div className="max-w-2xl"><TickerSearch size="sm" onSelect={changeTicker} /></div>
         {/* Top Section: Title & Price */}
         <motion.div
           initial={{ opacity: 0, y: 10 }}
@@ -305,7 +297,7 @@ export default function StockDetail() {
         </motion.div>
 
         {/* Main Content Tabs */}
-        <Tabs key={`${symbol}-${resetNonce}`} defaultValue="overview" className="w-full">
+        <Tabs value={fundamentalsView} onValueChange={changeFundamentalsView} className="w-full">
           <TabsList className="bg-card border border-border h-auto p-1 flex flex-wrap gap-0.5 w-full lg:w-auto lg:inline-flex lg:flex-nowrap overflow-x-auto">
             <TabsTrigger value="overview" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">Overview</TabsTrigger>
             <TabsTrigger value="indicators" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">Indicators</TabsTrigger>

@@ -64,6 +64,14 @@ Yahoo Finance's quoteSummary `incomeStatementHistory` returns almost no data sin
 ## search() — validateResult: false required for EQUITY results
 Yahoo Finance v3.14.0 has a stale schema that rejects `typeDisp: 'Equity'` (expects lowercase `'equity'`). Calling `yf.search(name, opts)` for equity lookups throws `FailedValidationError`. Fix: pass `{ validateResult: false }` as the **third** argument: `yf.search(name, { quotesCount: 10 }, { validateResult: false })`. The data is correct; only the schema check is wrong.
 
+## secFilings — valid SEC forms can fail the library's enum
+
+Retrieve optional filing links separately from core leadership data; bypass the stale enum only for that filing-link request and validate the URL shapes consumed.
+
+**Why:** Yahoo Finance v3.14.0 rejects legitimate forms including S-1/A, S-1MEF and DRSLTR. Bundling secFilings with leadership modules caused the entire Board & Leadership page to fail for recent IPOs despite valid executive records.
+
+**How to apply:** Do not globally disable Yahoo validation or swallow failures in required price/profile data. Keep optional predecessor-link failures isolated and logged.
+
 ## search() — US ticker preference heuristic
 Yahoo Finance search sometimes ranks foreign listings above US tickers. Prefer in this order:
 1. `quoteType === 'EQUITY'` AND `exchange` in `["NYQ","NMS","PCX","NGM","NCM","BTS","NYSEArca"]`

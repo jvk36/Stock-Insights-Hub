@@ -1,6 +1,7 @@
 import * as cheerio from "cheerio";
 import YahooFinance from "yahoo-finance2";
 import { execFile, execSync } from "node:child_process";
+import { logger } from "./logger";
 
 const yahooFinance = new YahooFinance({ suppressNotices: ["yahooSurvey"] });
 const SEC_USER_AGENT = "Stock Research Platform research@example.com";
@@ -272,13 +273,14 @@ function submissionFilings(data: SecSubmissions): ProxyFiling[] {
 
 function linkedFilingCiks(secFilings: YahooSecFilings | undefined): string[] {
   const ciks: string[] = [];
-  for (const filing of secFilings?.filings ?? []) {
+  for (const filing of Array.isArray(secFilings?.filings) ? secFilings.filings : []) {
+    if (!filing || typeof filing !== "object") continue;
     const urls = [
       filing.edgarUrl,
-      ...(filing.exhibits ?? []).map((exhibit) => exhibit.url),
+      ...(Array.isArray(filing.exhibits) ? filing.exhibits : []).map((exhibit) => exhibit?.url),
     ];
     for (const url of urls) {
-      if (!url) continue;
+      if (typeof url !== "string" || !url) continue;
       const cik = url.match(/_(\d+)(?:[/?#]|$)/)?.[1] ??
         url.match(/\/sec-filings\/0*(\d+)\//i)?.[1];
       if (cik && !ciks.includes(cik)) ciks.push(cik);
@@ -1138,7 +1140,7 @@ export async function getBoardLeadership(
 
   const [quoteSummary, submissionsData] = await Promise.all([
     yahooFinance.quoteSummary(symbol, {
-      modules: ["assetProfile", "price", "insiderHolders", "secFilings"],
+      modules: ["assetProfile", "price", "insiderHolders"],
     }),
     cik
       ? fetchSec(`https://data.sec.gov/submissions/CIK${cik.padStart(10, "0")}.json`)
@@ -1157,8 +1159,19 @@ export async function getBoardLeadership(
   let filings = filingSubmissions ? submissionFilings(filingSubmissions) : [];
   let proxyFiling = filings.find((filing) => filing.form === "DEF 14A") ?? null;
   if (!proxyFiling) {
+    // Yahoo's closed filing-form enum rejects valid IPO forms (S-1/A,
+    // S-1MEF, DRSLTR). Keep leadership validation on; only this optional
+    // link-discovery request bypasses that outdated enum.
+    const filingSummary = await yahooFinance.quoteSummary(
+      symbol,
+      { modules: ["secFilings"] },
+      { validateResult: false },
+    ).catch((err: unknown) => {
+      logger.warn({ err, symbol }, "Optional governance predecessor links unavailable");
+      return null;
+    }) as { secFilings?: YahooSecFilings } | null;
     const predecessorCiks = linkedFilingCiks(
-      quoteSummary.secFilings as YahooSecFilings | undefined,
+      filingSummary?.secFilings,
     ).filter((candidate) => candidate !== cik);
     for (const candidateCik of predecessorCiks.slice(0, 6)) {
       try {

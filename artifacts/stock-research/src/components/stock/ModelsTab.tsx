@@ -9,32 +9,21 @@ import EpvModel from "./models/EpvModel";
 import OwnersEarningsModel from "./models/OwnersEarningsModel";
 import RivModel from "./models/RivModel";
 import NavModel from "./models/NavModel";
+import IntrinsicValuation from "./IntrinsicValuation";
 
 interface Props {
   symbol: string;
+  intrinsicContent: (children: React.ReactNode) => React.ReactNode;
 }
 
-export default function ModelsTab({ symbol }: Props) {
-  const [activeModel, setActiveModel] = useState("graham");
-  const { data, isLoading, error } = useGetStockModels(symbol);
-
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-24 text-muted-foreground text-sm">
-        Loading model data…
-      </div>
-    );
-  }
-
-  if (error || !data) {
-    return (
-      <div className="flex items-center justify-center py-24 text-destructive text-sm">
-        Failed to load model data. Please try again.
-      </div>
-    );
-  }
+export default function ModelsTab({ symbol, intrinsicContent }: Props) {
+  const [activeModel, setActiveModel] = useState("intrinsic-valuation");
+  const { data, isLoading, error } = useGetStockModels(symbol, {
+    query: { enabled: activeModel !== "intrinsic-valuation" },
+  });
 
   const tabs = [
+    { value: "intrinsic-valuation", label: "Intrinsic Valuation", suitableFor: "Businesses with meaningful earnings history, using an earnings-based fair-value curve to compare valuation over time." },
     { value: "graham", label: "Graham Growth", suitableFor: "Profitable growth companies with positive earnings and reasonably predictable long-term growth." },
     { value: "katsenelson", label: "Abs. PE", suitableFor: "Established profitable businesses whose quality, growth, and financial strength can justify a normalized P/E multiple." },
     { value: "evebit", label: "EV / EBIT", suitableFor: "Mature, capital-intensive businesses where depreciation is meaningful and capital structures differ across peers." },
@@ -66,6 +55,15 @@ export default function ModelsTab({ symbol }: Props) {
       </div>
 
       <div className="mt-4">
+        {activeModel === "intrinsic-valuation" ? (
+          <TabsContent value="intrinsic-valuation" className="mt-0">
+            {intrinsicContent(<IntrinsicValuation symbol={symbol} />)}
+          </TabsContent>
+        ) : isLoading ? (
+          <div className="flex items-center justify-center py-24 text-muted-foreground text-sm">Loading model data…</div>
+        ) : error || !data ? (
+          <div className="flex items-center justify-center py-24 text-destructive text-sm">Failed to load model data. Please try again.</div>
+        ) : <>
         <TabsContent value="graham" className="mt-0">
           <GrahamModel data={data.graham} currentPrice={data.graham.currentPrice ?? null} />
         </TabsContent>
@@ -90,6 +88,7 @@ export default function ModelsTab({ symbol }: Props) {
         <TabsContent value="ddm" className="mt-0">
           <DdmModel data={data.ddm} currentPrice={data.ddm.currentPrice ?? null} />
         </TabsContent>
+        </>}
       </div>
     </Tabs>
   );

@@ -21,7 +21,6 @@ import ScreenerRatings from "@/components/stock/ScreenerRatings";
 import BuybacksTab from "@/components/stock/BuybacksTab";
 import AnalysisModelsLab from "@/components/stock/AnalysisModelsLab";
 import BoardLeadershipTab from "@/components/stock/BoardLeadershipTab";
-import IntrinsicValuation from "@/components/stock/IntrinsicValuation";
 import PerformanceLab, { parsePerformanceView } from "@/components/stock/performance/PerformanceLab";
 import type { PerformanceView } from "@/components/stock/performance/PerformanceLab";
 import PortfolioTools from "@/components/stock/portfolio-tools/PortfolioTools";
@@ -39,7 +38,7 @@ function SectionDivider({ children }: { children: React.ReactNode }) {
   );
 }
 
-function PremiumStockContent({ children, feature = "Valuation & Fundamentals research", featureKey }: { children: React.ReactNode; feature?: string; featureKey?: string }) {
+function PremiumStockContent({ children, feature = "Fundamentals research", featureKey }: { children: React.ReactNode; feature?: string; featureKey?: string }) {
   const { membership, loading, authState } = useMembership();
   const key = featureKey ?? (feature === "Performance" ? "lab.performance" : feature === "Risk Analysis" ? "lab.risk" : feature === "Portfolio Tools" ? "lab.portfolio" : "lab.valuation");
   if (!isPremiumFeature(key)) return children;
@@ -59,7 +58,7 @@ function PremiumStockContent({ children, feature = "Valuation & Fundamentals res
       <Lock className="mx-auto h-6 w-6 text-primary" />
       <h2 className="text-xl font-semibold">Premium {feature}</h2>
       {description && <p className="mx-auto max-w-3xl text-muted-foreground" data-testid="text-premium-feature-description">{description}</p>}
-      <p className="text-muted-foreground">{feature === "Valuation & Fundamentals research" ? "Overview is free. Upgrade to Premium to access this sub-tab." : `${feature} is available to Premium subscribers. Upgrade to access this sub-tab.`}</p>
+      <p className="text-muted-foreground">{feature === "Fundamentals research" ? "Overview is free. Upgrade to Premium to access this sub-tab." : `${feature} is available to Premium subscribers. Upgrade to access this sub-tab.`}</p>
       <Link href="/pricing" className="inline-flex rounded-md bg-primary px-4 py-2 font-semibold text-primary-foreground">Explore Premium</Link>
     </div>
   );
@@ -74,7 +73,7 @@ function LabTabs({ value, onChange, performance, analysis, models, portfolio, ch
       <div className="mb-4 border-b border-border">
         <p className="pt-1 text-xs font-semibold uppercase tracking-[0.2em] text-primary" data-testid="text-lab-title">Risk & Returns Lab</p>
         <TabsList className="mt-1 h-auto max-w-full flex-wrap justify-start bg-transparent p-0">
-          <TabsTrigger value="valuation" data-testid="tab-valuation-fundamentals" className={trig}>Valuation & Fundamentals</TabsTrigger>
+          <TabsTrigger value="valuation" data-testid="tab-valuation-fundamentals" className={trig}>Fundamentals</TabsTrigger>
           <TabsTrigger value="performance" data-testid="tab-performance" className={trig}>Performance {isPremiumFeature("lab.performance") && <Lock className="ml-1.5 h-3 w-3" aria-label="Premium" />}</TabsTrigger>
           <TabsTrigger value="analysis" data-testid="tab-analysis" className={trig}>Analysis {isPremiumFeature("lab.valuation.analysis") && <Lock className="ml-1.5 h-3 w-3" aria-label="Premium" />}</TabsTrigger>
           <TabsTrigger value="models" data-testid="tab-models" className={trig}>Models {isPremiumFeature("lab.valuation.models") && <Lock className="ml-1.5 h-3 w-3" aria-label="Premium" />}</TabsTrigger>
@@ -110,7 +109,7 @@ export default function StockDetail() {
     `${sym ? `/stock/${encodeURIComponent(sym)}` : "/stock"}?lab=performance&performance=${v}`;
   const setLab = (v: LabValue) => setLocation(v === "performance" ? perfHref(symbol, perfView) : v === "portfolio" ? portfolioHref(symbol, portfolioView) : v === "analysis" || v === "models" ? `${base}?lab=${v}` : base);
   const modelSection = (kind: "analysis" | "models") => (
-    <AnalysisModelsLab kind={kind} symbol={symbol} riskContent={(children) => <PremiumStockContent feature="Risk Analysis">{children}</PremiumStockContent>} onTickerChange={(s) => {
+    <AnalysisModelsLab kind={kind} symbol={symbol} riskContent={(children) => <PremiumStockContent feature="Risk Analysis">{children}</PremiumStockContent>} intrinsicContent={(children) => <PremiumStockContent feature="Intrinsic Valuation" featureKey="lab.valuation.intrinsic-valuation">{children}</PremiumStockContent>} onTickerChange={(s) => {
       bump();
       const next = new URLSearchParams();
       next.set("lab", kind);
@@ -141,7 +140,7 @@ export default function StockDetail() {
   );
   const seo = (
     <Seo
-      title={lab === "analysis" || lab === "models" ? `${symbol ? `${symbol} ` : ""}${lab === "analysis" ? "Analysis" : "Models"} | Risk & Returns Lab` : lab === "portfolio" ? (symbol ? `${symbol} Portfolio Tools | Risk & Returns Lab` : "Risk & Returns Lab: Portfolio Tools") : lab === "performance" ? (symbol ? `${symbol} Performance | Risk & Returns Lab` : "Risk & Returns Lab: Performance") : symbol ? `${symbol} Valuation & Fundamentals | Risk & Returns Lab` : "Risk & Returns Lab: Valuation & Fundamentals"}
+      title={lab === "analysis" || lab === "models" ? `${symbol ? `${symbol} ` : ""}${lab === "analysis" ? "Analysis" : "Models"} | Risk & Returns Lab` : lab === "portfolio" ? (symbol ? `${symbol} Portfolio Tools | Risk & Returns Lab` : "Risk & Returns Lab: Portfolio Tools") : lab === "performance" ? (symbol ? `${symbol} Performance | Risk & Returns Lab` : "Risk & Returns Lab: Performance") : symbol ? `${symbol} Fundamentals | Risk & Returns Lab` : "Risk & Returns Lab: Fundamentals"}
       description={lab === "analysis"
         ? `Analyze ${symbol ?? "any ticker"} with Moat, DCF, Reverse DCF, historical drawdowns, volatility, risk-adjusted returns, beta and correlation.`
         : lab === "models"
@@ -211,7 +210,7 @@ export default function StockDetail() {
               Risk & Returns Lab
             </p>
             <h1 className="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">
-              Valuation & Fundamentals
+              Fundamentals
             </h1>
             <p className="mx-auto mt-4 max-w-lg text-base text-muted-foreground">
               Enter a ticker symbol to explore price history, financials, news,
@@ -309,7 +308,6 @@ export default function StockDetail() {
         <Tabs key={`${symbol}-${resetNonce}`} defaultValue="overview" className="w-full">
           <TabsList className="bg-card border border-border h-auto p-1 flex flex-wrap gap-0.5 w-full lg:w-auto lg:inline-flex lg:flex-nowrap overflow-x-auto">
             <TabsTrigger value="overview" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">Overview</TabsTrigger>
-            <TabsTrigger value="intrinsic-valuation" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">Intrinsic Valuation</TabsTrigger>
             <TabsTrigger value="indicators" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">Indicators</TabsTrigger>
             <TabsTrigger value="screener" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">Ratings</TabsTrigger>
             <TabsTrigger value="board-leadership" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">Board & Leadership</TabsTrigger>
@@ -343,9 +341,6 @@ export default function StockDetail() {
 
             </TabsContent>
 
-            <TabsContent value="intrinsic-valuation" className="mt-0">
-              <PremiumStockContent featureKey="lab.valuation.intrinsic-valuation"><IntrinsicValuation symbol={symbol!} /></PremiumStockContent>
-            </TabsContent>
 
             <TabsContent value="indicators" className="mt-0">
               <PremiumStockContent featureKey="lab.valuation.indicators"><FundamentalSummary symbol={symbol!} /></PremiumStockContent>

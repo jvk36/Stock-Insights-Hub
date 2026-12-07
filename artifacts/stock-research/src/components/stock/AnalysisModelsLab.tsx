@@ -2,11 +2,12 @@ import TickerSearch from "./TickerSearch";
 import AnalysisTab from "./AnalysisTab";
 import ModelsTab from "./ModelsTab";
 
-export default function AnalysisModelsLab({ kind, symbol, onTickerChange, riskContent }: {
+export default function AnalysisModelsLab({ kind, symbol, onTickerChange, riskContent, intrinsicContent }: {
   kind: "analysis" | "models";
   symbol?: string;
   onTickerChange: (symbol: string) => void;
   riskContent: (children: React.ReactNode) => React.ReactNode;
+  intrinsicContent: (children: React.ReactNode) => React.ReactNode;
 }) {
   const title = kind === "analysis" ? "Analysis" : "Models";
   return (
@@ -24,7 +25,7 @@ export default function AnalysisModelsLab({ kind, symbol, onTickerChange, riskCo
       </div>
       {!symbol
         ? <p className="text-sm text-muted-foreground">Enter a ticker to view {title.toLowerCase()}.</p>
-        : kind === "analysis" ? <AnalysisTab key={symbol} symbol={symbol} onTickerChange={onTickerChange} riskContent={riskContent} /> : <ModelsTab key={symbol} symbol={symbol} />}
+        : kind === "analysis" ? <AnalysisTab key={symbol} symbol={symbol} onTickerChange={onTickerChange} riskContent={riskContent} /> : <ModelsTab key={symbol} symbol={symbol} intrinsicContent={intrinsicContent} />}
     </div>
   );
 }

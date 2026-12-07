@@ -1,8 +1,8 @@
 import { useState, useMemo } from "react";
 import type { DcfInputs } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { NumericInput } from "@/components/ui/numeric-input";
-import { Label } from "@/components/ui/label";
+import { ValuationNumberInput as NumberInput } from "./ValuationNumberInput";
+import { calculateReverseDcf } from "@/lib/dcf-calculations";
 import { Badge } from "@/components/ui/badge";
 import { Info, TrendingUp } from "lucide-react";
 
@@ -24,136 +24,6 @@ function fmtB(n: number | null): string {
   return `$${n.toFixed(0)}`;
 }
 
-interface DcfRow {
-  year: number;
-  growthRate: number;
-  cashFlow: number;
-  pv: number;
-  cumPV: number;
-}
-
-interface CalcResult {
-  rows: DcfRow[];
-  terminalPV: number;
-  sumPV: number;
-  totalPV: number;
-  intrinsicValue: number;
-}
-
-function calcDCFWithRates(
-  g1pct: number,
-  g2pct: number,
-  g3pct: number,
-  termGpct: number,
-  discountPct: number,
-  initialFCF: number,
-  shares: number,
-  netDebt: number
-): CalcResult {
-  const r = discountPct / 100;
-  const termG = termGpct / 100;
-  const rates = [g1pct / 100, g2pct / 100, g3pct / 100];
-
-  const rows: DcfRow[] = [];
-  let cf = initialFCF;
-  let cumPV = 0;
-
-  for (let yr = 1; yr <= 15; yr++) {
-    const g = yr <= 5 ? rates[0] : yr <= 10 ? rates[1] : rates[2];
-    cf = cf * (1 + g);
-    const pv = cf / Math.pow(1 + r, yr);
-    cumPV += pv;
-    rows.push({
-      year: yr,
-      growthRate: yr <= 5 ? g1pct : yr <= 10 ? g2pct : g3pct,
-      cashFlow: cf,
-      pv,
-      cumPV,
-    });
-  }
-
-  const cf15 = rows[14].cashFlow;
-  const terminalValue = (cf15 * (1 + termG)) / (r - termG);
-  const terminalPV = terminalValue / Math.pow(1 + r, 15);
-  const totalPV = cumPV + terminalPV;
-  const equityValue = totalPV - netDebt;
-  const intrinsicValue = equityValue / shares;
-
-  return { rows, terminalPV, sumPV: cumPV, totalPV, intrinsicValue };
-}
-
-// Binary search for the g1 (1-5yr rate) that makes intrinsicValue === targetPrice
-// Uses 10:5:3 ratio: g2 = g1 * 0.5, g3 = g1 * 0.3
-function findImpliedGrowth(
-  targetPrice: number,
-  termGpct: number,
-  discountPct: number,
-  initialFCF: number,
-  shares: number,
-  netDebt: number
-): number | null {
-  const r = discountPct / 100;
-  const termG = termGpct / 100;
-  if (r <= termG) return null;
-
-  // target total PV = price * shares + netDebt
-  const targetPV = targetPrice * shares + netDebt;
-  if (targetPV <= 0) return null;
-
-  let lo = -50;
-  let hi = 150; // search g1 in [-50%, 150%]
-
-  const evalAt = (g1pct: number) => {
-    const g2pct = g1pct * 0.5;
-    const g3pct = g1pct * 0.3;
-    const res = calcDCFWithRates(g1pct, g2pct, g3pct, termGpct, discountPct, initialFCF, shares, netDebt);
-    return res.totalPV;
-  };
-
-  for (let i = 0; i < 200; i++) {
-    const mid = (lo + hi) / 2;
-    const pv = evalAt(mid);
-    if (pv < targetPV) lo = mid;
-    else hi = mid;
-    if (Math.abs(hi - lo) < 0.001) break;
-  }
-
-  return (lo + hi) / 2;
-}
-
-function NumberInput({
-  label,
-  value,
-  onChange,
-  suffix,
-  hint,
-}: {
-  label: string;
-  value: number;
-  onChange: (v: number) => void;
-  suffix?: string;
-  hint?: string;
-}) {
-  return (
-    <div className="space-y-1">
-      <Label className="text-xs font-medium text-foreground">{label}</Label>
-      <div className="relative">
-        <NumericInput
-          value={value}
-          onChange={onChange}
-          className="h-8 text-sm pr-8"
-        />
-        {suffix && (
-          <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
-            {suffix}
-          </span>
-        )}
-      </div>
-      {hint && <p className="text-xs text-muted-foreground leading-tight">{hint}</p>}
-    </div>
-  );
-}
-
 export default function ReverseDcfAnalysis({ dcfInputs }: Props) {
   const [basis, setBasis] = useState<"fcf" | "affo">(dcfInputs.valuationBasis);
   const [termG, setTermG] = useState(1);
@@ -169,39 +39,14 @@ export default function ReverseDcfAnalysis({ dcfInputs }: Props) {
 
   const currentPrice = dcfInputs.currentPrice;
 
-  const result = useMemo(() => {
-    if (!currentPrice || discount <= termG || mortgageBlocked) return null;
-    if (isAffo && affoPerShare <= 0) return null;
-    if (!isAffo && (!fcf || !shares)) return null;
-    const cashFlow = isAffo ? affoPerShare : fcf * 1e9;
-    const sharesRaw = isAffo ? 1 : shares * 1e9;
-    const netDebtRaw = isAffo ? 0 : netDebt * 1e9;
-
-    const impliedG1 = findImpliedGrowth(
-      currentPrice,
-      termG,
-      discount,
-      cashFlow,
-      sharesRaw,
-      netDebtRaw
-    );
-    if (impliedG1 == null) return null;
-
-    const impliedG2 = impliedG1 * 0.5;
-    const impliedG3 = impliedG1 * 0.3;
-
-    const dcfResult = calcDCFWithRates(
-      impliedG1,
-      impliedG2,
-      impliedG3,
-      termG,
-      discount,
-      cashFlow,
-      sharesRaw,
-      netDebtRaw
-    );
-
-    return { impliedG1, impliedG2, impliedG3, ...dcfResult };
+  const { result, error } = useMemo(() => {
+    if (mortgageBlocked) return { result: null, error: "AFFO Reverse DCF is unavailable for mortgage REITs." };
+    return calculateReverseDcf({
+      termG, discount,
+      cashFlow: isAffo ? affoPerShare : fcf * 1e9,
+      shares: isAffo ? 1 : shares * 1e9,
+      netDebt: isAffo ? 0 : netDebt * 1e9,
+    }, currentPrice ?? NaN, isAffo ? "AFFO per share" : "Free cash flow");
   }, [termG, discount, fcf, shares, netDebt, currentPrice, isAffo, affoPerShare, mortgageBlocked]);
 
   const standardGrowth = isAffo ? [4, 3, 2] : [10, 5, 3];
@@ -286,6 +131,7 @@ export default function ReverseDcfAnalysis({ dcfInputs }: Props) {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Inputs */}
         <div className="space-y-4">
+          <p className="text-sm text-primary font-medium">All input boxes are editable. Click any value to change it; results update automatically.</p>
           <Card className="border-border">
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-semibold">Discount & Terminal Rate</CardTitle>
@@ -470,12 +316,9 @@ export default function ReverseDcfAnalysis({ dcfInputs }: Props) {
 
           {!result && (
             <Card className="border-border">
-              <CardContent className="pt-8 pb-8 text-center text-muted-foreground text-sm">
-                {mortgageBlocked
-                  ? "AFFO Reverse DCF is unavailable for mortgage REITs."
-                  : isAffo && affoPerShare <= 0
-                    ? "Enter a positive AFFO per share assumption to calculate implied growth. FCF is not used as a fallback."
-                    : "Enter valid inputs (discount rate must exceed terminal growth rate) to see the implied growth rate."}
+              <CardContent className="pt-8 pb-8 text-center text-muted-foreground text-sm" role="status" aria-live="polite">
+                <p className="font-semibold text-foreground mb-2">Cannot calculate Reverse DCF</p>
+                <p>{error}</p>
               </CardContent>
             </Card>
           )}

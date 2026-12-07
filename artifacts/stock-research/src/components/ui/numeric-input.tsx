@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 
 interface NumericInputProps {
+  id?: string;
   value: number;
   onChange: (value: number) => void;
   min?: number;
@@ -10,7 +11,7 @@ interface NumericInputProps {
   placeholder?: string;
 }
 
-export function NumericInput({ value, onChange, min, max, className, placeholder }: NumericInputProps) {
+export function NumericInput({ id, value, onChange, min, max, className, placeholder }: NumericInputProps) {
   const [display, setDisplay] = useState(() => String(value));
   const committed = useRef(value);
 
@@ -52,6 +53,7 @@ export function NumericInput({ value, onChange, min, max, className, placeholder
 
   return (
     <input
+      id={id}
       type="text"
       inputMode="decimal"
       value={display}

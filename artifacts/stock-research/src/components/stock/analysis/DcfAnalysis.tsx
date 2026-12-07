@@ -1,11 +1,10 @@
 import { useState, useMemo } from "react";
 import type { DcfInputs } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { NumericInput } from "@/components/ui/numeric-input";
-import { Label } from "@/components/ui/label";
+import { ValuationNumberInput as NumberInput } from "./ValuationNumberInput";
 import { Badge } from "@/components/ui/badge";
 import { Info } from "lucide-react";
-import { calculateDcf, type DcfResult } from "@/lib/dcf-calculations";
+import { calculateDcf, dcfInputError, type DcfResult } from "@/lib/dcf-calculations";
 
 interface Props {
   dcfInputs: DcfInputs;
@@ -32,39 +31,6 @@ function fmtShares(n: number | null): string {
   return n.toFixed(0);
 }
 
-function NumberInput({
-  label,
-  value,
-  onChange,
-  suffix,
-  hint,
-}: {
-  label: string;
-  value: number;
-  onChange: (v: number) => void;
-  suffix?: string;
-  hint?: string;
-}) {
-  return (
-    <div className="space-y-1">
-      <Label className="text-xs font-medium text-foreground">{label}</Label>
-      <div className="relative">
-        <NumericInput
-          value={value}
-          onChange={onChange}
-          className="h-8 text-sm pr-8"
-        />
-        {suffix && (
-          <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
-            {suffix}
-          </span>
-        )}
-      </div>
-      {hint && <p className="text-xs text-muted-foreground leading-tight">{hint}</p>}
-    </div>
-  );
-}
-
 export default function DcfAnalysis({ dcfInputs }: Props) {
   const [basis, setBasis] = useState<"fcf" | "affo">(dcfInputs.valuationBasis);
   const [g1, setG1] = useState(dcfInputs.valuationBasis === "affo" ? 4 : 10);
@@ -80,6 +46,14 @@ export default function DcfAnalysis({ dcfInputs }: Props) {
   const isAffo = basis === "affo";
   const mortgageBlocked =
     isAffo && dcfInputs.reitClassification.kind === "mortgage_reit";
+  const inputError = mortgageBlocked
+    ? "AFFO DCF is unavailable for mortgage REITs."
+    : dcfInputError({
+        g1, g2, g3, termG, discount,
+        cashFlow: isAffo ? affoPerShare : fcf * 1e9,
+        shares: isAffo ? 1 : shares * 1e9,
+        netDebt: isAffo ? 0 : netDebt * 1e9,
+      }, isAffo ? "AFFO per share" : "Free cash flow");
 
   const result = useMemo<DcfResult | null>(() => {
     if (discount <= termG || mortgageBlocked) return null;
@@ -170,6 +144,7 @@ export default function DcfAnalysis({ dcfInputs }: Props) {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Assumptions Panel */}
         <div className="space-y-4">
+          <p className="text-sm text-primary font-medium">All input boxes are editable. Click any value to change it; results update automatically.</p>
           <Card className="border-border">
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-semibold">Growth Rate Assumptions</CardTitle>
@@ -362,12 +337,9 @@ export default function DcfAnalysis({ dcfInputs }: Props) {
 
           {!result && (
             <Card className="border-border">
-              <CardContent className="pt-8 pb-8 text-center text-muted-foreground text-sm">
-                 {mortgageBlocked
-                   ? "AFFO DCF is unavailable for mortgage REITs."
-                   : isAffo && affoPerShare <= 0
-                     ? "Enter a positive AFFO per share assumption to calculate a valuation. FCF is not used as a fallback."
-                     : "Enter valid inputs to see the DCF valuation: the discount rate must exceed the terminal growth rate, and FCF cannot be negative (a positive FCF and share count are required)."}
+              <CardContent className="pt-8 pb-8 text-center text-muted-foreground text-sm" role="status" aria-live="polite">
+                <p className="font-semibold text-foreground mb-2">Cannot calculate DCF</p>
+                <p>{inputError ?? "These inputs produce a valuation outside the supported numerical range."}</p>
               </CardContent>
             </Card>
           )}

@@ -115,16 +115,18 @@ export function monthEnds(prices: PricePoint[]): PricePoint[] {
 export interface CagrPathPoint { date: string; cagr: number | null; cumulative: number }
 
 /** Annualized return since the resolved start at each month end inside range, plus the resolved end.
- * Every positive duration is annualized on actual days; short windows can exaggerate moves (disclosed in UI). */
+ * Require one full calendar year before plotting CAGR; early listing moves must not
+ * be compounded into misleading annual rates. Cumulative returns remain available. */
 export function cagrPath(prices: PricePoint[], period: PeriodResult): CagrPathPoint[] {
   const s = period.start;
+  const firstAnnualDate = subtractYears(s.date, -1);
   const inRange = prices.filter((p) => p.date > s.date && p.date <= period.end.date);
   const pts = monthEnds(inRange).filter((p) => p.date < period.end.date);
   pts.push(period.end);
   return [{ date: s.date, cagr: null, cumulative: 0 }, ...pts.map((p) => ({
     date: p.date,
     cumulative: p.adjustedClose / s.adjustedClose - 1,
-    cagr: annualizedReturn(s.date, s.adjustedClose, p.date, p.adjustedClose),
+    cagr: p.date < firstAnnualDate ? null : annualizedReturn(s.date, s.adjustedClose, p.date, p.adjustedClose),
   }))];
 }
 

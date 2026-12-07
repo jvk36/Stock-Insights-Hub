@@ -21,6 +21,7 @@ export default function CagrView({ symbol, prices }: { symbol: string; prices: P
   }, [prices, start, end, last]);
   const path = useMemo(() => (period.ok ? cagrPath(prices, period) : []), [prices, period]);
   const hasAnnualized = path.some((p) => p.cagr !== null);
+  const hasFullYear = period.ok && period.end.date >= subtractYears(period.start.date, -1);
   const trailingEnd = period.ok ? period.end.date : last;
   const horizons = useMemo(() => HORIZONS.map((y) => ({ y, r: trailingPeriod(prices, trailingEnd, y) })), [prices, trailingEnd]);
 
@@ -49,7 +50,7 @@ export default function CagrView({ symbol, prices }: { symbol: string; prices: P
               <Stat label="Actual start" value={fmtDate(period.start.date)} />
               <Stat label="Actual end" value={fmtDate(period.end.date)} />
               <Stat label="Total return" value={formatPct(period.totalReturn)} cls={signClass(period.totalReturn)} testId="text-cagr-total" />
-              <Stat label={`CAGR (${period.years.toFixed(2)} yrs)`} value={formatPct(period.cagr, 2)} cls={signClass(period.cagr)} testId="text-cagr-value" />
+              <Stat label={`CAGR (${period.years.toFixed(2)} yrs)`} value={hasFullYear ? formatPct(period.cagr, 2) : "N/A (< 1 year)"} cls={hasFullYear ? signClass(period.cagr) : ""} testId="text-cagr-value" />
             </div>
             <div className="h-[320px] w-full">
               {hasAnnualized ? (
@@ -64,10 +65,11 @@ export default function CagrView({ symbol, prices }: { symbol: string; prices: P
                   </ComposedChart>
                 </ResponsiveContainer>
               ) : (
-                <div className="flex h-full items-center justify-center text-center font-mono text-sm text-muted-foreground">Not enough sessions in range to plot.</div>
+                <div className="flex h-full items-center justify-center text-center font-mono text-sm text-muted-foreground">CAGR requires at least one full year of price history in the selected range. Total return is shown above.</div>
               )}
             </div>
-            {period.days < 365 && <p className="mt-2 text-[11px] text-amber-700 dark:text-amber-300" data-testid="text-cagr-short-warning">Selected period is under one year. Annualizing short periods compounds them to a yearly rate and can greatly exaggerate moves.</p>}
+            <p className="mt-2 text-[11px] text-muted-foreground" data-testid="text-cagr-minimum-history">The CAGR curve starts after one full year from the actual start date. Earlier points are omitted to avoid exaggerating short-term price moves.</p>
+            {!hasFullYear && <p className="mt-2 text-[11px] text-amber-700 dark:text-amber-300" data-testid="text-cagr-short-warning">Selected period is under one year. Use total return above; CAGR is not annualized for this short window.</p>}
           </>
         )}
       </PanelCard>
@@ -97,7 +99,7 @@ export default function CagrView({ symbol, prices }: { symbol: string; prices: P
         <Methodology>
           <p>Returns use split- and dividend-adjusted closes, an estimate of total return with dividends reinvested.</p>
           <p>The start is the first trading session on or after the chosen date; the end is the last session on or before it. Actual dates are shown.</p>
-          <p>CAGR = (end / start)^(1 / years) - 1, where years = calendar days / 365.2425. The chart plots annualized return since the start at each month end and at the selected end. Early points cover short windows, where annualization can exaggerate moves.</p>
+          <p>CAGR = (end / start)^(1 / years) - 1, where years = calendar days / 365.2425. The chart plots annualized return since the actual start at each month end and at the selected end, but only after a full calendar year has elapsed. Earlier chart points and CAGR for shorter selected periods are withheld, not set to zero or capped. Total return remains available for shorter periods.</p>
           <p>If no session falls within 7 days of a requested start or end (for example a trading halt), the range is shown as unavailable instead of shifting silently.</p>
           <p>If a requested start predates available history by more than 7 days, the horizon is shown as unavailable instead of using a shorter period.</p>
         </Methodology>

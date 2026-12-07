@@ -75,9 +75,42 @@ assert.equal(rollingReturns(down, 10).every((p) => p.value === null), true);
 
 // CAGR path ends at resolved end and suppresses annualization before 1 year
 const path = cagrPath(px, r);
-assert.equal(path.at(-1).date, "2016-12-30"); assert.equal(path[0].cagr, null); assert.ok(Number.isFinite(path[1].cagr));
+assert.equal(path.at(-1).date, "2016-12-30"); assert.equal(path[0].cagr, null); assert.ok(path.every(p => p.cagr === null));
+const longPeriod = resolvePeriod(px, "2016-01-04", "2018-01-04");
+assert.ok(longPeriod.ok);
+const longPath = cagrPath(px, longPeriod);
+assert.ok(longPath.filter(p => p.date < "2017-01-04").every(p => p.cagr === null));
+close(longPath.at(-1).cagr, longPeriod.cagr);
 const short = resolvePeriod(px, "2016-03-01", "2016-05-15"); assert.ok(short.ok); assert.ok(Number.isFinite(short.cagr));
+assert.ok(cagrPath(px, short).every(p => p.cagr === null));
 assert.equal(annualizedReturn("2020-01-01", 1, "2020-01-02", 1e12), null); // overflow guarded, never Infinity
+
+// CARR regression: a 43.75% gain over its first 12 calendar days is NOT a
+// meaningful 6,267,283% CAGR. Preserve the gain, withhold only short-window CAGR.
+const carr = [
+  { date: "2020-03-19", adjustedClose: 10.971216201782227 },
+  { date: "2020-03-31", adjustedClose: 15.7711181640625 },
+  { date: "2021-03-18", adjustedClose: 35 },
+  { date: "2021-03-19", adjustedClose: 36 },
+  { date: "2021-04-30", adjustedClose: 38 },
+];
+const carrPeriod = resolvePeriod(carr, "2020-03-19", "2021-04-30");
+assert.ok(carrPeriod.ok);
+const carrPath = cagrPath(carr, carrPeriod);
+assert.equal(carrPath.find(p => p.date === "2020-03-31").cagr, null);
+close(carrPath.find(p => p.date === "2020-03-31").cumulative, 0.4374995327774644);
+assert.ok(carrPath.filter(p => p.date < "2021-03-19").every(p => p.cagr === null));
+close(carrPath.at(-1).cagr, carrPeriod.cagr);
+const anniversary = resolvePeriod(carr, "2020-03-19", "2021-03-19");
+assert.ok(anniversary.ok);
+close(cagrPath(carr, anniversary).at(-1).cagr, anniversary.cagr);
+const leapPrices = [
+  { date: "2020-02-29", adjustedClose: 100 },
+  { date: "2021-02-28", adjustedClose: 110 },
+];
+const leapPeriod = resolvePeriod(leapPrices, "2020-02-29", "2021-02-28");
+assert.ok(leapPeriod.ok);
+assert.ok(cagrPath(leapPrices, leapPeriod).at(-1).cagr !== null);
 
 // Internal gap/halt: no silent start/end shift beyond 7 days
 const halted = px.filter((p) => !(p.date >= "2018-03-01" && p.date <= "2018-04-30"));

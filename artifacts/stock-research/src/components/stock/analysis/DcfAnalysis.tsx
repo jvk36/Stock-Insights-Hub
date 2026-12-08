@@ -1,10 +1,9 @@
 import { useState, useMemo } from "react";
 import type { DcfInputs } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ValuationNumberInput as NumberInput } from "./ValuationNumberInput";
 import { Badge } from "@/components/ui/badge";
-import { Info } from "lucide-react";
 import { calculateDcf, dcfInputError, type DcfResult } from "@/lib/dcf-calculations";
+import { EditableField, EditableInputsCard, ModelTopHero } from "../models/EditableModelInputs";
 
 interface Props {
   dcfInputs: DcfInputs;
@@ -32,18 +31,53 @@ function fmtShares(n: number | null): string {
 }
 
 export default function DcfAnalysis({ dcfInputs }: Props) {
-  const [basis, setBasis] = useState<"fcf" | "affo">(dcfInputs.valuationBasis);
-  const [g1, setG1] = useState(dcfInputs.valuationBasis === "affo" ? 4 : 10);
-  const [g2, setG2] = useState(dcfInputs.valuationBasis === "affo" ? 3 : 5);
-  const [g3, setG3] = useState(dcfInputs.valuationBasis === "affo" ? 2 : 3);
-  const [termG, setTermG] = useState(1);
-  const [discount, setDiscount] = useState(dcfInputs.valuationBasis === "affo" ? 10 : 12);
-  const [fcf, setFcf] = useState<number>((dcfInputs.freeCashFlow ?? 0) / 1e9);
-  const [shares, setShares] = useState<number>((dcfInputs.sharesOutstanding ?? 0) / 1e9);
-  const [netDebt, setNetDebt] = useState<number>((dcfInputs.netDebt ?? 0) / 1e9);
+  const defaultG1 = dcfInputs.valuationBasis === "affo" ? 4 : 10;
+  const defaultG2 = dcfInputs.valuationBasis === "affo" ? 3 : 5;
+  const defaultG3 = dcfInputs.valuationBasis === "affo" ? 2 : 3;
+  const defaultTermG = 1;
+  const defaultDiscount = dcfInputs.valuationBasis === "affo" ? 10 : 12;
+  const defaultFcf = (dcfInputs.freeCashFlow ?? 0) / 1e9;
+  const defaultShares = (dcfInputs.sharesOutstanding ?? 0) / 1e9;
+  const defaultNetDebt = (dcfInputs.netDebt ?? 0) / 1e9;
   const reportedAffoPerShare = dcfInputs.affo.perShare;
-  const [affoPerShare, setAffoPerShare] = useState<number>(reportedAffoPerShare ?? 0);
+  const defaultAffoPerShare = reportedAffoPerShare ?? 0;
+
+  const [basis, setBasis] = useState<"fcf" | "affo">(dcfInputs.valuationBasis);
+  const [g1, setG1] = useState(defaultG1);
+  const [g2, setG2] = useState(defaultG2);
+  const [g3, setG3] = useState(defaultG3);
+  const [termG, setTermG] = useState(defaultTermG);
+  const [discount, setDiscount] = useState(defaultDiscount);
+  const [fcf, setFcf] = useState<number>(defaultFcf);
+  const [shares, setShares] = useState<number>(defaultShares);
+  const [netDebt, setNetDebt] = useState<number>(defaultNetDebt);
+  const [affoPerShare, setAffoPerShare] = useState<number>(defaultAffoPerShare);
   const isAffo = basis === "affo";
+  const isModified =
+    basis !== dcfInputs.valuationBasis ||
+    g1 !== defaultG1 ||
+    g2 !== defaultG2 ||
+    g3 !== defaultG3 ||
+    termG !== defaultTermG ||
+    discount !== defaultDiscount ||
+    (isAffo
+      ? Math.abs(affoPerShare - defaultAffoPerShare) > 1e-6
+      : Math.abs(fcf - defaultFcf) > 1e-6 ||
+        Math.abs(shares - defaultShares) > 1e-6 ||
+        Math.abs(netDebt - defaultNetDebt) > 1e-6);
+
+  const resetInputs = () => {
+    setBasis(dcfInputs.valuationBasis);
+    setG1(defaultG1);
+    setG2(defaultG2);
+    setG3(defaultG3);
+    setTermG(defaultTermG);
+    setDiscount(defaultDiscount);
+    setFcf(defaultFcf);
+    setShares(defaultShares);
+    setNetDebt(defaultNetDebt);
+    setAffoPerShare(defaultAffoPerShare);
+  };
   const mortgageBlocked =
     isAffo && dcfInputs.reitClassification.kind === "mortgage_reit";
   const inputError = mortgageBlocked
@@ -78,135 +112,163 @@ export default function DcfAnalysis({ dcfInputs }: Props) {
 
   return (
     <div className="space-y-6">
-      <Card className="border-border">
-        <CardContent className="pt-4 pb-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div className="flex items-center gap-2">
-                <p className="font-semibold">
-                  DCF Valuation — {isAffo ? "AFFO Basis" : "FCF Basis"}
+      <ModelTopHero
+        bestSuitedTo={
+          isAffo
+            ? "Equity REITs where Adjusted Funds From Operations (AFFO) per share better reflects recurring distributable cash flow than GAAP free cash flow."
+            : "Cash-generative businesses with reasonably predictable multi-year free cash flows that can be projected and discounted back to present value."
+        }
+        bestFor={
+          isAffo ? (
+            <>
+              For equity REITs, this model projects <strong className="text-foreground">AFFO per share</strong> and discounts those after-interest equity cash flows directly. Net debt is not subtracted. AFFO is used because ordinary free cash flow is distorted by real-estate depreciation and property investment.
+            </>
+          ) : (
+            <>
+              A <strong className="text-foreground">Discounted Cash Flow (DCF)</strong> model estimates a company&apos;s value today by projecting its future free cash flows and discounting them back to present value. The <em>discount rate</em> represents your required annual return.
+            </>
+          )
+        }
+        sideExtra={
+          <Card className="border-border">
+            <CardContent className="pt-3.5 pb-3.5 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Classification
                 </p>
-                <Badge variant="secondary">
+                <Badge variant="secondary" className="text-[11px]">
                   {dcfInputs.reitClassification.confidence} confidence
                 </Badge>
               </div>
-              <p className="text-xs text-muted-foreground mt-1">
+              <p className="text-xs text-muted-foreground leading-relaxed">
                 {dcfInputs.reitClassification.reason} Source: {dcfInputs.reitClassification.source}
                 {dcfInputs.reitClassification.industry
                   ? ` (${dcfInputs.reitClassification.industry})`
                   : ""}
               </p>
-            </div>
-            <div className="flex rounded-md border border-border p-1" aria-label="Valuation basis">
-              {(["fcf", "affo"] as const).map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  onClick={() => setBasis(option)}
-                  className={`rounded px-3 py-1 text-xs font-medium ${
-                    basis === option ? "bg-primary text-primary-foreground" : "text-muted-foreground"
-                  }`}
-                >
-                  {option.toUpperCase()}
-                </button>
-              ))}
-            </div>
-          </div>
-          {basis !== dcfInputs.valuationBasis && (
-            <p className="text-xs text-amber-700">
-              Manual override active. Automatic basis: {dcfInputs.valuationBasis.toUpperCase()}.
-            </p>
-          )}
-          {mortgageBlocked && (
-            <p className="text-sm text-rose-700 font-medium">
-              Mortgage REITs are not supported by this AFFO DCF. Use a book-value, spread, and leverage model instead.
-            </p>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Explanation */}
-      <Card className="border-border">
-        <CardContent className="pt-4 pb-4">
-          <div className="flex gap-2">
-            <Info className="w-4 h-4 mt-0.5 shrink-0 text-primary" />
-            <p className="text-sm text-muted-foreground leading-relaxed">
-              {isAffo ? (
-                <>For equity REITs, this model projects <strong className="text-foreground">AFFO per share</strong> and discounts those after-interest equity cash flows directly. Net debt is not subtracted. AFFO is used because ordinary free cash flow is distorted by real-estate depreciation and property investment.</>
-              ) : (
-                <>A <strong className="text-foreground">Discounted Cash Flow (DCF)</strong> model estimates a company's value today by projecting its future free cash flows and discounting them back to present value. The <em>discount rate</em> represents your required annual return.</>
-              )}
-            </p>
-          </div>
-        </CardContent>
-      </Card>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Assumptions Panel */}
-        <div className="space-y-4">
-          <p className="text-sm text-primary font-medium">All input boxes are editable. Click any value to change it; results update automatically.</p>
-          <Card className="border-border">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-semibold">Growth Rate Assumptions</CardTitle>
-               <p className="text-xs text-muted-foreground">How fast do you expect {isAffo ? "AFFO per share" : "free cash flow"} to grow? Defaults are {isAffo ? "conservative for a mature equity REIT (4% → 3% → 2%)" : "10% → 5% → 3% for a high-quality compounder"}.</p>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <NumberInput label="Years 1–5 Growth Rate" value={g1} onChange={setG1} suffix="%" />
-              <NumberInput label="Years 6–10 Growth Rate" value={g2} onChange={setG2} suffix="%" />
-              <NumberInput label="Years 11–15 Growth Rate" value={g3} onChange={setG3} suffix="%" />
             </CardContent>
           </Card>
+        }
+        editablePanel={
+          <EditableInputsCard
+            title={`DCF Valuation Inputs — ${isAffo ? "AFFO Basis" : "FCF Basis"}`}
+            subtitle={`Edit any highlighted field below — valuation updates live. Financial inputs pre-filled from ${dcfInputs.dataYear}.`}
+            isModified={isModified}
+            onReset={resetInputs}
+            headerAction={
+              <div className="flex rounded-md border border-blue-200 bg-white/90 p-0.5" aria-label="Valuation basis">
+                {(["fcf", "affo"] as const).map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    onClick={() => setBasis(option)}
+                    className={`rounded px-2.5 py-0.5 text-xs font-medium cursor-pointer transition-colors ${
+                      basis === option ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {option.toUpperCase()}
+                  </button>
+                ))}
+              </div>
+            }
+            contentClassName="space-y-5"
+          >
+            {basis !== dcfInputs.valuationBasis && (
+              <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-3 py-2">
+                Manual override active. Automatic basis: {dcfInputs.valuationBasis.toUpperCase()}.
+              </p>
+            )}
+            {mortgageBlocked && (
+              <p className="text-sm text-rose-700 font-medium bg-rose-50 border border-rose-200 rounded-md px-3 py-2">
+                Mortgage REITs are not supported by this AFFO DCF. Use a book-value, spread, and leverage model instead.
+              </p>
+            )}
 
-          <Card className="border-border">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-semibold">Discount & Terminal Rate</CardTitle>
-              <p className="text-xs text-muted-foreground">The discount rate is your minimum required annual return (think of it as your hurdle rate). The terminal growth rate is how fast you expect cash flows to grow after year 15, in perpetuity — keep it near long-run GDP (1–3%).</p>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <NumberInput label="Discount Rate" value={discount} onChange={setDiscount} suffix="%" hint={isAffo ? "Initial REIT default: 10%" : "Initial equity default: 12%"} />
-              <NumberInput label="Terminal Growth Rate" value={termG} onChange={setTermG} suffix="%" hint="Default 1%: conservative long-run growth" />
-            </CardContent>
-          </Card>
+            <div className="space-y-2.5">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Growth Rate Assumptions
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <EditableField label="Years 1–5 Growth" value={g1} onChange={setG1} unit="%" isModified={g1 !== defaultG1} />
+                <EditableField label="Years 6–10 Growth" value={g2} onChange={setG2} unit="%" isModified={g2 !== defaultG2} />
+                <EditableField label="Years 11–15 Growth" value={g3} onChange={setG3} unit="%" isModified={g3 !== defaultG3} />
+              </div>
+            </div>
 
-          <Card className="border-border">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-semibold">
-                Financial Inputs
-                <span className="ml-2 text-xs font-normal text-muted-foreground">({dcfInputs.dataYear})</span>
-              </CardTitle>
-              <p className="text-xs text-muted-foreground">{isAffo ? "Company-reported data is shown separately from your editable valuation assumption." : "Pre-filled from current financial data. Adjust if needed."}</p>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {isAffo ? (
-                <>
-                  <div className="rounded-md bg-muted/50 p-3 text-xs space-y-1">
-                    <p className="font-semibold">Company-reported AFFO</p>
-                    <p>{dcfInputs.affo.status === "reported" ? `${dcfInputs.affo.perShare != null ? `$${fmt(dcfInputs.affo.perShare)} per share` : fmtB(dcfInputs.affo.total)} for period ${dcfInputs.affo.period}` : "Unavailable"}</p>
-                    <p className="text-muted-foreground">{dcfInputs.affo.source ?? dcfInputs.affo.note}</p>
-                    {dcfInputs.affo.concept && <p className="text-muted-foreground">SEC concept: {dcfInputs.affo.concept}</p>}
-                  </div>
-                  <NumberInput
-                    label="AFFO per share assumption"
+            <div className="pt-3 border-t border-border/70 space-y-2.5">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Discount, Terminal &amp; Financial Inputs ({dcfInputs.dataYear})
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <EditableField
+                  label="Discount Rate"
+                  value={discount}
+                  onChange={setDiscount}
+                  unit="%"
+                  isModified={discount !== defaultDiscount}
+                  hint={isAffo ? "REIT default: 10%" : "Equity default: 12%"}
+                />
+                <EditableField
+                  label="Terminal Growth Rate"
+                  value={termG}
+                  onChange={setTermG}
+                  unit="%"
+                  isModified={termG !== defaultTermG}
+                  hint="Default 1% (long-run GDP)"
+                />
+                {isAffo ? (
+                  <EditableField
+                    label="AFFO per Share"
                     value={affoPerShare}
                     onChange={setAffoPerShare}
-                    suffix="$"
-                    hint={reportedAffoPerShare != null ? `Initialized from reported data: $${fmt(reportedAffoPerShare)}` : "Required manual input. No FCF or FFO substitution is made."}
+                    unit="$"
+                    isModified={Math.abs(affoPerShare - defaultAffoPerShare) > 1e-6}
+                    hint={reportedAffoPerShare != null ? `Reported: $${fmt(reportedAffoPerShare)}` : "Required manual input"}
                   />
-                  <p className="text-xs text-muted-foreground">Net debt is not subtracted because AFFO is an after-interest equity measure.</p>
-                </>
-              ) : (
-                <>
-                  <NumberInput label="Free Cash Flow (billions)" value={fcf} onChange={setFcf} suffix="B" hint={`Current: ${fmtB(dcfInputs.freeCashFlow ?? null)}`} />
-                  <NumberInput label="Shares Outstanding (billions)" value={shares} onChange={setShares} suffix="B" hint={`Current: ${fmtShares(dcfInputs.sharesOutstanding ?? null)}`} />
-                  <NumberInput label="Net Debt (billions)" value={netDebt} onChange={setNetDebt} suffix="B" hint={`Current: ${fmtB(dcfInputs.netDebt ?? null)} — negative means net cash`} />
-                </>
+                ) : (
+                  <>
+                    <EditableField
+                      label="Free Cash Flow"
+                      value={fcf}
+                      onChange={setFcf}
+                      unit="$B"
+                      isModified={Math.abs(fcf - defaultFcf) > 1e-6}
+                      hint={`Current: ${fmtB(dcfInputs.freeCashFlow ?? null)}`}
+                    />
+                    <EditableField
+                      label="Shares Outstanding"
+                      value={shares}
+                      onChange={setShares}
+                      unit="B"
+                      isModified={Math.abs(shares - defaultShares) > 1e-6}
+                      hint={`Current: ${fmtShares(dcfInputs.sharesOutstanding ?? null)}`}
+                    />
+                    <EditableField
+                      label="Net Debt"
+                      value={netDebt}
+                      onChange={setNetDebt}
+                      unit="$B"
+                      isModified={Math.abs(netDebt - defaultNetDebt) > 1e-6}
+                      hint={`Current: ${fmtB(dcfInputs.netDebt ?? null)} (negative = net cash)`}
+                    />
+                  </>
+                )}
+              </div>
+              {isAffo && (
+                <div className="rounded-md bg-muted/50 border border-border/60 p-3 text-xs space-y-1">
+                  <p className="font-semibold text-foreground">Company-reported AFFO (read-only)</p>
+                  <p>{dcfInputs.affo.status === "reported" ? `${dcfInputs.affo.perShare != null ? `$${fmt(dcfInputs.affo.perShare)} per share` : fmtB(dcfInputs.affo.total)} for period ${dcfInputs.affo.period}` : "Unavailable"}</p>
+                  <p className="text-muted-foreground">{dcfInputs.affo.source ?? dcfInputs.affo.note}</p>
+                  {dcfInputs.affo.concept && <p className="text-muted-foreground">SEC concept: {dcfInputs.affo.concept}</p>}
+                </div>
               )}
-            </CardContent>
-          </Card>
-        </div>
+            </div>
+          </EditableInputsCard>
+        }
+      />
 
-        {/* Results Panel */}
-        <div className="lg:col-span-2 space-y-4">
+      {/* Results Panel */}
+      <div className="space-y-4">
           {/* Key Result */}
           {result && (
             <Card className="border-primary/30 bg-primary/5">
@@ -343,7 +405,6 @@ export default function DcfAnalysis({ dcfInputs }: Props) {
               </CardContent>
             </Card>
           )}
-        </div>
       </div>
     </div>
   );

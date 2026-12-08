@@ -3,11 +3,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { AlertCircle, Info } from "lucide-react";
 import type { DdmData } from "@workspace/api-client-react";
-import { EditableField, EditableInputsCard } from "./EditableModelInputs";
+import { EditableField, EditableInputsCard, ModelTopHero } from "./EditableModelInputs";
 
 interface Props {
   data: DdmData;
   currentPrice: number | null;
+  bestSuitedTo?: string;
 }
 
 function fmt(v: number | null, prefix = "$", decimals = 2): string {
@@ -38,7 +39,7 @@ function NoteBox({ children }: { children: React.ReactNode }) {
   );
 }
 
-export default function DdmModel({ data, currentPrice }: Props) {
+export default function DdmModel({ data, currentPrice, bestSuitedTo }: Props) {
   const defaultBeta = data.beta != null ? parseFloat(data.beta.toFixed(2)) : 1.0;
   const [rfRate, setRfRate] = useState(4.3);
   const [betaInput, setBetaInput] = useState(defaultBeta);
@@ -116,17 +117,74 @@ export default function DdmModel({ data, currentPrice }: Props) {
 
   return (
     <div className="space-y-6">
-      <div className="p-4 rounded-lg bg-card border border-border">
-        <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide mb-1">
-          Best For
-        </h3>
-        <p className="text-sm">
-          Mature, <strong>dividend-paying companies</strong> with a consistent history of dividend growth —
-          utilities, REITs, consumer staples, and established financial institutions. The model values
-          a company purely on the dividends it returns to shareholders, discounted back to today.
-          Not suitable for growth stocks that reinvest all earnings.
-        </p>
-      </div>
+      <ModelTopHero
+        bestSuitedTo={bestSuitedTo}
+        bestFor={
+          <>
+            Mature, <strong>dividend-paying companies</strong> with a consistent history of dividend growth —
+            utilities, REITs, consumer staples, and established financial institutions. Values a company purely on
+            the dividends returned to shareholders, discounted back to today.
+          </>
+        }
+        editablePanel={
+          <EditableInputsCard
+            title="Model Assumptions (CAPM & Growth)"
+            isModified={
+              rfRate !== 4.3 ||
+              Math.abs(betaInput - defaultBeta) > 1e-6 ||
+              erp !== 5.0 ||
+              terminalGrowthInput !== 2.5
+            }
+            onReset={() => {
+              setRfRate(4.3);
+              setBetaInput(defaultBeta);
+              setErp(5.0);
+              setTerminalGrowthInput(2.5);
+            }}
+            contentClassName="space-y-0 grid grid-cols-1 md:grid-cols-2 gap-4"
+          >
+            <EditableField
+              label="Risk-Free Rate (Rf)"
+              value={rfRate}
+              onChange={setRfRate}
+              min={0}
+              max={20}
+              unit="%"
+              isModified={rfRate !== 4.3}
+              hint='10-year US Treasury yield. Default ~4.3%. This is the "risk-free" return investors can earn without taking equity risk.'
+            />
+            <EditableField
+              label="Beta (β)"
+              value={betaInput}
+              onChange={setBetaInput}
+              min={0}
+              max={5}
+              isModified={Math.abs(betaInput - defaultBeta) > 1e-6}
+              hint="Measures how much the stock moves relative to the market. β = 1 means it moves with the market; β > 1 means more volatile. Pre-filled from Yahoo Finance."
+            />
+            <EditableField
+              label="Equity Risk Premium (ERP)"
+              value={erp}
+              onChange={setErp}
+              min={0}
+              max={20}
+              unit="%"
+              isModified={erp !== 5.0}
+              hint="The extra return investors demand for holding equities over risk-free bonds. Damodaran's long-run US estimate is ~4.5–5.5%. Default 5%."
+            />
+            <EditableField
+              label="Terminal Dividend Growth Rate"
+              value={terminalGrowthInput}
+              onChange={setTerminalGrowthInput}
+              min={0}
+              max={5}
+              unit="%"
+              isModified={terminalGrowthInput !== 2.5}
+              hint="Perpetual dividend growth from Year 6 onward. Default 2.5%, independent of recent dividend growth. Keep this in the low single digits and below the Cost of Equity."
+            />
+          </EditableInputsCard>
+        }
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
@@ -365,62 +423,6 @@ export default function DdmModel({ data, currentPrice }: Props) {
               </CardContent>
             </Card>
           )}
-
-          <EditableInputsCard
-            title="Model Assumptions (CAPM & Growth)"
-            isModified={
-              rfRate !== 4.3 ||
-              Math.abs(betaInput - defaultBeta) > 1e-6 ||
-              erp !== 5.0 ||
-              terminalGrowthInput !== 2.5
-            }
-            onReset={() => {
-              setRfRate(4.3);
-              setBetaInput(defaultBeta);
-              setErp(5.0);
-              setTerminalGrowthInput(2.5);
-            }}
-          >
-            <EditableField
-              label="Risk-Free Rate (Rf)"
-              value={rfRate}
-              onChange={setRfRate}
-              min={0}
-              max={20}
-              unit="%"
-              isModified={rfRate !== 4.3}
-              hint='10-year US Treasury yield. Default ~4.3%. This is the "risk-free" return investors can earn without taking equity risk.'
-            />
-            <EditableField
-              label="Beta (β)"
-              value={betaInput}
-              onChange={setBetaInput}
-              min={0}
-              max={5}
-              isModified={Math.abs(betaInput - defaultBeta) > 1e-6}
-              hint="Measures how much the stock moves relative to the market. β = 1 means it moves with the market; β > 1 means more volatile. Pre-filled from Yahoo Finance."
-            />
-            <EditableField
-              label="Equity Risk Premium (ERP)"
-              value={erp}
-              onChange={setErp}
-              min={0}
-              max={20}
-              unit="%"
-              isModified={erp !== 5.0}
-              hint="The extra return investors demand for holding equities over risk-free bonds. Damodaran's long-run US estimate is ~4.5–5.5%. Default 5%."
-            />
-            <EditableField
-              label="Terminal Dividend Growth Rate"
-              value={terminalGrowthInput}
-              onChange={setTerminalGrowthInput}
-              min={0}
-              max={5}
-              unit="%"
-              isModified={terminalGrowthInput !== 2.5}
-              hint="Perpetual dividend growth from Year 6 onward. Default 2.5%, independent of recent dividend growth. Keep this in the low single digits and below the Cost of Equity."
-            />
-          </EditableInputsCard>
 
           <Card>
             <CardHeader className="pb-3">

@@ -3,11 +3,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { AlertCircle, Info } from "lucide-react";
 import type { GrahamData } from "@workspace/api-client-react";
-import { EditableField, EditableInputsCard } from "./EditableModelInputs";
+import { EditableField, EditableInputsCard, ModelTopHero } from "./EditableModelInputs";
 
 interface Props {
   data: GrahamData;
   currentPrice: number | null;
+  bestSuitedTo?: string;
 }
 
 function fmt(v: number | null, prefix = "$", decimals = 2): string {
@@ -38,7 +39,7 @@ function NoteBox({ children }: { children: React.ReactNode }) {
   );
 }
 
-export default function GrahamModel({ data, currentPrice }: Props) {
+export default function GrahamModel({ data, currentPrice, bestSuitedTo }: Props) {
   const [bondYield, setBondYield] = useState(5.0);
   const [yFloor, setYFloor] = useState(3.0);
   const [marginOfSafety, setMarginOfSafety] = useState(35);
@@ -140,16 +141,59 @@ export default function GrahamModel({ data, currentPrice }: Props) {
 
   return (
     <div className="space-y-6">
-      <div className="p-4 rounded-lg bg-card border border-border">
-        <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide mb-1">
-          Best For
-        </h3>
-        <p className="text-sm">
-          Undervalued, mature companies with <strong>stable, slow growth (≤5%)</strong>, strong balance sheets,
-          and consistent profitability — established industrials, utilities, or consumer goods firms.
-          Not suitable for high-growth, cyclical, or negative-earnings companies.
-        </p>
-      </div>
+      <ModelTopHero
+        bestSuitedTo={bestSuitedTo}
+        bestFor={
+          <>
+            Undervalued, mature companies with <strong>stable, slow growth (≤5%)</strong>, strong balance sheets,
+            and consistent profitability — established industrials, utilities, or consumer goods firms.
+            Not suitable for high-growth, cyclical, or negative-earnings companies.
+          </>
+        }
+        editablePanel={
+          <EditableInputsCard
+            title="Adjust Inputs"
+            isModified={bondYield !== 5.0 || yFloor !== 3.0 || marginOfSafety !== 35}
+            onReset={() => {
+              setBondYield(5.0);
+              setYFloor(3.0);
+              setMarginOfSafety(35);
+            }}
+            contentClassName="space-y-0 grid grid-cols-1 md:grid-cols-3 gap-4"
+          >
+            <EditableField
+              label="AAA Bond Yield (Y)"
+              value={bondYield}
+              onChange={setBondYield}
+              min={0.1}
+              max={25}
+              unit="%"
+              isModified={bondYield !== 5.0}
+              hint="Current Moody's AAA corporate bond yield. Default ~5.0%. Check FRED or Bloomberg for today's rate."
+            />
+            <EditableField
+              label="Rate Floor (Y floor)"
+              value={yFloor}
+              onChange={setYFloor}
+              min={0}
+              max={20}
+              unit="%"
+              isModified={yFloor !== 3.0}
+              hint="Minimum Y used in the formula. Prevents absurdly high intrinsic values when rates are near zero (e.g., 2020–2021). Default 3%."
+            />
+            <EditableField
+              label="Margin of Safety"
+              value={marginOfSafety}
+              onChange={v => setMarginOfSafety(Math.round(v))}
+              min={0}
+              max={80}
+              unit="%"
+              isModified={marginOfSafety !== 35}
+              hint="Discount applied to intrinsic value before buying. Graham recommended 33–50%. Accounts for estimation errors and market surprises."
+            />
+          </EditableInputsCard>
+        }
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
@@ -316,47 +360,6 @@ export default function GrahamModel({ data, currentPrice }: Props) {
               </CardContent>
             </Card>
           )}
-
-          <EditableInputsCard
-            title="Adjust Inputs"
-            isModified={bondYield !== 5.0 || yFloor !== 3.0 || marginOfSafety !== 35}
-            onReset={() => {
-              setBondYield(5.0);
-              setYFloor(3.0);
-              setMarginOfSafety(35);
-            }}
-          >
-            <EditableField
-              label="AAA Bond Yield (Y)"
-              value={bondYield}
-              onChange={setBondYield}
-              min={0.1}
-              max={25}
-              unit="%"
-              isModified={bondYield !== 5.0}
-              hint="Current Moody's AAA corporate bond yield. Default ~5.0%. Check FRED or Bloomberg for today's rate."
-            />
-            <EditableField
-              label="Rate Floor (Y floor)"
-              value={yFloor}
-              onChange={setYFloor}
-              min={0}
-              max={20}
-              unit="%"
-              isModified={yFloor !== 3.0}
-              hint="Minimum Y used in the formula. Prevents absurdly high intrinsic values when rates are near zero (e.g., 2020–2021). Default 3%."
-            />
-            <EditableField
-              label="Margin of Safety"
-              value={marginOfSafety}
-              onChange={v => setMarginOfSafety(Math.round(v))}
-              min={0}
-              max={80}
-              unit="%"
-              isModified={marginOfSafety !== 35}
-              hint="Discount applied to intrinsic value before buying. Graham recommended 33–50%. Accounts for estimation errors and market surprises."
-            />
-          </EditableInputsCard>
 
           <Card>
             <CardHeader className="pb-3">

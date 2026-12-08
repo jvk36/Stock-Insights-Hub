@@ -1,12 +1,13 @@
 import { useMemo, useState } from "react";
 import type { NavData } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Info, AlertCircle } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 import { calculateNav } from "@/lib/nav-calculations";
-import { EditableField, EditableInputsCard } from "./EditableModelInputs";
+import { EditableField, EditableInputsCard, ModelTopHero } from "./EditableModelInputs";
 
 interface Props {
   data: NavData;
+  bestSuitedTo?: string;
 }
 
 function fmtMoney(value: number | null, decimals = 2): string {
@@ -19,7 +20,7 @@ function fmtBillions(value: number | null): string {
   return `$${(value / 1e9).toFixed(2)}B`;
 }
 
-export default function NavModel({ data }: Props) {
+export default function NavModel({ data, bestSuitedTo }: Props) {
   const defaultPropertyValue = (data.propertyAssets ?? 0) / 1e9;
   const defaultOtherAssets = (data.otherAssets ?? 0) / 1e9;
   const defaultTotalLiabilities = (data.totalLiabilities ?? 0) / 1e9;
@@ -57,51 +58,17 @@ export default function NavModel({ data }: Props) {
 
   return (
     <div className="space-y-6">
-      <div className="flex gap-2 rounded-lg border border-primary/20 bg-primary/5 p-4">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-        <p className="text-sm leading-relaxed text-muted-foreground">
-          The <strong className="text-foreground">Net Asset Value (NAV) model</strong>{" "}
-          estimates the fair market value of the company&apos;s properties or primary
-          assets, adds other assets, subtracts total liabilities, and divides the
-          result by shares outstanding. The resulting NAV per share is compared with
-          the current stock price to identify a discount or premium.
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="space-y-4">
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm">Reported Financial Inputs</CardTitle>
-              <p className="text-xs text-muted-foreground">
-                Latest annual balance sheet{data.dataYear ? ` (${data.dataYear})` : ""}.
-                These are accounting carrying values, not independent appraisals.
-              </p>
-            </CardHeader>
-            <CardContent className="space-y-2 text-sm">
-              {[
-                ["Properties / primary assets", fmtBillions(data.propertyAssets)],
-                ["Other assets", fmtBillions(data.otherAssets)],
-                ["Total assets", fmtBillions(data.totalAssets)],
-                ["Total liabilities", fmtBillions(data.totalLiabilities)],
-                [
-                  "Shares outstanding",
-                  data.sharesOutstanding != null
-                    ? `${(data.sharesOutstanding / 1e9).toFixed(3)}B`
-                    : "—",
-                ],
-              ].map(([label, value]) => (
-                <div
-                  key={label}
-                  className="flex items-center justify-between gap-3 border-b border-border/50 py-2 last:border-0"
-                >
-                  <span className="text-xs text-muted-foreground">{label}</span>
-                  <span className="font-mono text-xs font-semibold">{value}</span>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-
+      <ModelTopHero
+        bestSuitedTo={bestSuitedTo}
+        bestFor={
+          <>
+            The <strong className="text-foreground">Net Asset Value (NAV) model</strong>{" "}
+            estimates the fair market value of the company&apos;s properties or primary
+            assets, adds other assets, subtracts total liabilities, and divides by shares
+            outstanding to compare against current stock price.
+          </>
+        }
+        editablePanel={
           <EditableInputsCard
             title="Valuation Assumptions"
             subtitle="Replace carrying values with your fair-market estimates — NAV updates live."
@@ -117,6 +84,7 @@ export default function NavModel({ data }: Props) {
               setTotalLiabilities(defaultTotalLiabilities);
               setShares(defaultShares);
             }}
+            contentClassName="space-y-0 grid grid-cols-1 md:grid-cols-2 gap-4"
           >
             <EditableField
               label="Fair Value of Properties / Primary Assets"
@@ -155,6 +123,42 @@ export default function NavModel({ data }: Props) {
               hint="Current common shares outstanding (in billions)."
             />
           </EditableInputsCard>
+        }
+      />
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div className="space-y-4">
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm">Reported Financial Inputs</CardTitle>
+              <p className="text-xs text-muted-foreground">
+                Latest annual balance sheet{data.dataYear ? ` (${data.dataYear})` : ""}.
+                These are accounting carrying values, not independent appraisals.
+              </p>
+            </CardHeader>
+            <CardContent className="space-y-2 text-sm">
+              {[
+                ["Properties / primary assets", fmtBillions(data.propertyAssets)],
+                ["Other assets", fmtBillions(data.otherAssets)],
+                ["Total assets", fmtBillions(data.totalAssets)],
+                ["Total liabilities", fmtBillions(data.totalLiabilities)],
+                [
+                  "Shares outstanding",
+                  data.sharesOutstanding != null
+                    ? `${(data.sharesOutstanding / 1e9).toFixed(3)}B`
+                    : "—",
+                ],
+              ].map(([label, value]) => (
+                <div
+                  key={label}
+                  className="flex items-center justify-between gap-3 border-b border-border/50 py-2 last:border-0"
+                >
+                  <span className="text-xs text-muted-foreground">{label}</span>
+                  <span className="font-mono text-xs font-semibold">{value}</span>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
         </div>
 
         <div className="space-y-4 lg:col-span-2">

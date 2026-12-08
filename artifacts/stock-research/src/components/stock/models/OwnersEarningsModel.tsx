@@ -3,11 +3,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Info, AlertCircle } from "lucide-react";
 import type { OwnersEarningsData } from "@workspace/api-client-react";
-import { EditableField, EditableInputsCard } from "./EditableModelInputs";
+import { EditableField, EditableInputsCard, ModelTopHero } from "./EditableModelInputs";
 
 interface Props {
   data: OwnersEarningsData;
   currentPrice: number | null;
+  bestSuitedTo?: string;
 }
 
 function fmtB(v: number | null, dec = 2): string {
@@ -38,7 +39,7 @@ function NoteBox({ children }: { children: React.ReactNode }) {
   );
 }
 
-export default function OwnersEarningsModel({ data, currentPrice }: Props) {
+export default function OwnersEarningsModel({ data, currentPrice, bestSuitedTo }: Props) {
   const [multiplier, setMultiplier] = useState(10);
 
   const result = useMemo(() => {
@@ -135,16 +136,48 @@ export default function OwnersEarningsModel({ data, currentPrice }: Props) {
 
   return (
     <div className="space-y-6">
-      <div className="p-4 rounded-lg bg-card border border-border">
-        <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide mb-1">Best For</h3>
-        <p className="text-sm">
-          <strong>Any profitable business</strong> — but especially those with significant non-cash charges or
-          where GAAP earnings diverge from cash reality. Warren Buffett introduced this in his 1986 Berkshire
-          Hathaway letter as the measure of a business's true cash-generating ability. It captures what an
-          owner can <em>actually take out</em> of the business without impairing its operations —
-          unlike reported earnings, which can be distorted by accounting rules.
-        </p>
-      </div>
+      <ModelTopHero
+        bestSuitedTo={bestSuitedTo}
+        bestFor={
+          <>
+            <strong>Any profitable business</strong> — especially those with significant non-cash charges or
+            where GAAP earnings diverge from cash reality. Warren Buffett introduced this in his 1986 Berkshire
+            Hathaway letter to measure what an owner can <em>actually take out</em> of the business without impairing its operations.
+          </>
+        }
+        editablePanel={
+          <EditableInputsCard
+            title="Earnings Multiplier"
+            isModified={multiplier !== 10}
+            onReset={() => setMultiplier(10)}
+            contentClassName="space-y-0 grid grid-cols-1 md:grid-cols-2 gap-4 items-start"
+          >
+            <EditableField
+              label="Multiplier"
+              value={multiplier}
+              onChange={v => setMultiplier(Math.round(v))}
+              min={1}
+              max={50}
+              unit="×"
+              isModified={multiplier !== 10}
+              hint="Choose based on your required rate of return. A lower multiplier demands higher returns (more conservative)."
+            />
+            <div className="p-3 rounded-lg bg-muted/40 border border-border/70 text-xs space-y-1">
+              <p className="font-medium text-foreground mb-2">Reference: Multiplier ↔ Implied Return</p>
+              {[
+                ["8×", "12.5% return"],
+                ["10×", "10% return (default)"],
+                ["12×", "8.3% return"],
+                ["15×", "6.7% return"],
+              ].map(([m, r]) => (
+                <div key={m} className={`flex justify-between ${multiplier === parseInt(m) ? "text-primary font-semibold" : "text-muted-foreground"}`}>
+                  <span>{m}</span><span>{r}</span>
+                </div>
+              ))}
+            </div>
+          </EditableInputsCard>
+        }
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
@@ -264,36 +297,6 @@ export default function OwnersEarningsModel({ data, currentPrice }: Props) {
               </CardContent>
             </Card>
           )}
-
-          <EditableInputsCard
-            title="Earnings Multiplier"
-            isModified={multiplier !== 10}
-            onReset={() => setMultiplier(10)}
-          >
-            <EditableField
-              label="Multiplier"
-              value={multiplier}
-              onChange={v => setMultiplier(Math.round(v))}
-              min={1}
-              max={50}
-              unit="×"
-              isModified={multiplier !== 10}
-              hint="Choose based on your required rate of return. A lower multiplier demands higher returns (more conservative)."
-            />
-            <div className="p-3 rounded-lg bg-muted/40 border border-border/70 text-xs space-y-1">
-              <p className="font-medium text-foreground mb-2">Reference: Multiplier ↔ Implied Return</p>
-              {[
-                ["8×", "12.5% return"],
-                ["10×", "10% return (default)"],
-                ["12×", "8.3% return"],
-                ["15×", "6.7% return"],
-              ].map(([m, r]) => (
-                <div key={m} className={`flex justify-between ${multiplier === parseInt(m) ? "text-primary font-semibold" : "text-muted-foreground"}`}>
-                  <span>{m}</span><span>{r}</span>
-                </div>
-              ))}
-            </div>
-          </EditableInputsCard>
 
           <Card>
             <CardHeader className="pb-3"><CardTitle className="text-sm">Key Insights</CardTitle></CardHeader>

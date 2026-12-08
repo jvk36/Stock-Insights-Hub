@@ -3,11 +3,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { AlertCircle, Info } from "lucide-react";
 import type { EvEbitData, EvEbitHistoryRow } from "@workspace/api-client-react";
-import { EditableField, EditableInputsCard } from "./EditableModelInputs";
+import { EditableField, EditableInputsCard, ModelTopHero } from "./EditableModelInputs";
 
 interface Props {
   data: EvEbitData;
   currentPrice: number | null;
+  bestSuitedTo?: string;
 }
 
 function fmtB(v: number | null): string {
@@ -50,7 +51,7 @@ function NoteBox({ children }: { children: React.ReactNode }) {
   );
 }
 
-export default function EvEbitModel({ data, currentPrice }: Props) {
+export default function EvEbitModel({ data, currentPrice, bestSuitedTo }: Props) {
   const latestBalance = [...data.history].reverse().find(r => r.totalDebt != null);
   const defaultMinorityInterestB =
     latestBalance?.minorityInterest != null
@@ -136,16 +137,49 @@ export default function EvEbitModel({ data, currentPrice }: Props) {
 
   return (
     <div className="space-y-6">
-      <div className="p-4 rounded-lg bg-card border border-border">
-        <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide mb-1">
-          Best For
-        </h3>
-        <p className="text-sm">
-          Mature, stable companies with <strong>significant capital expenditures</strong> and diverse capital structures —
-          manufacturing, transportation, and industrial sectors where depreciation is a real economic cost.
-          EV/EBIT strips out financing differences so you can compare across companies with different debt levels.
-        </p>
-      </div>
+      <ModelTopHero
+        bestSuitedTo={bestSuitedTo}
+        bestFor={
+          <>
+            Mature, stable companies with <strong>significant capital expenditures</strong> and diverse capital structures —
+            manufacturing, transportation, and industrial sectors where depreciation is a real economic cost.
+            EV/EBIT strips out financing differences so you can compare across companies with different debt levels.
+          </>
+        }
+        editablePanel={
+          <EditableInputsCard
+            title="Adjust Capital Structure"
+            isModified={
+              Math.abs(minorityInterestB - defaultMinorityInterestB) > 1e-6 ||
+              Math.abs(preferredStockB) > 1e-6
+            }
+            onReset={() => {
+              setMinorityInterestB(defaultMinorityInterestB);
+              setPreferredStockB(0);
+            }}
+            contentClassName="space-y-0 grid grid-cols-1 md:grid-cols-2 gap-4"
+          >
+            <EditableField
+              label="Minority Interest"
+              value={minorityInterestB}
+              onChange={setMinorityInterestB}
+              min={0}
+              unit="$B"
+              isModified={Math.abs(minorityInterestB - defaultMinorityInterestB) > 1e-6}
+              hint="Portion of subsidiaries not owned by the parent. Pre-filled from latest balance sheet. Ranks ahead of common equity."
+            />
+            <EditableField
+              label="Preferred Stock"
+              value={preferredStockB}
+              onChange={setPreferredStockB}
+              min={0}
+              unit="$B"
+              isModified={Math.abs(preferredStockB) > 1e-6}
+              hint="Preferred shareholders receive dividends and liquidation preference before common equity holders. Default 0."
+            />
+          </EditableInputsCard>
+        }
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
@@ -214,8 +248,8 @@ export default function EvEbitModel({ data, currentPrice }: Props) {
                       { label: "Shares Outstanding", value: fmtShares(data.sharesOutstanding ?? null), usedIn: "Intrinsic value per share" },
                       { label: "Total Debt", value: fmtB(latestBalance?.totalDebt ?? null), usedIn: "Net debt and equity value" },
                       { label: "Cash and Cash Equivalents", value: fmtB(latestBalance?.cash ?? null), usedIn: "Net debt and equity value" },
-                      { label: "Minority Interest", value: fmtB(minorityInterestB * 1e9), usedIn: "Claims senior to common equity; editable on right" },
-                      { label: "Preferred Stock", value: fmtB(preferredStockB * 1e9), usedIn: "Claims senior to common equity; editable on right" },
+                      { label: "Minority Interest", value: fmtB(minorityInterestB * 1e9), usedIn: "Claims senior to common equity; editable above" },
+                      { label: "Preferred Stock", value: fmtB(preferredStockB * 1e9), usedIn: "Claims senior to common equity; editable above" },
                     ].map((row) => (
                       <tr key={row.label} className="border-b border-border/50">
                         <td className="py-2">{row.label}</td>
@@ -340,37 +374,6 @@ export default function EvEbitModel({ data, currentPrice }: Props) {
               </CardContent>
             </Card>
           )}
-
-          <EditableInputsCard
-            title="Adjust Capital Structure"
-            isModified={
-              Math.abs(minorityInterestB - defaultMinorityInterestB) > 1e-6 ||
-              Math.abs(preferredStockB) > 1e-6
-            }
-            onReset={() => {
-              setMinorityInterestB(defaultMinorityInterestB);
-              setPreferredStockB(0);
-            }}
-          >
-            <EditableField
-              label="Minority Interest"
-              value={minorityInterestB}
-              onChange={setMinorityInterestB}
-              min={0}
-              unit="$B"
-              isModified={Math.abs(minorityInterestB - defaultMinorityInterestB) > 1e-6}
-              hint="Portion of subsidiaries not owned by the parent. Pre-filled from latest balance sheet. Ranks ahead of common equity."
-            />
-            <EditableField
-              label="Preferred Stock"
-              value={preferredStockB}
-              onChange={setPreferredStockB}
-              min={0}
-              unit="$B"
-              isModified={Math.abs(preferredStockB) > 1e-6}
-              hint="Preferred shareholders receive dividends and liquidation preference before common equity holders. Default 0."
-            />
-          </EditableInputsCard>
 
           <Card>
             <CardHeader className="pb-3">

@@ -60,10 +60,12 @@ export default function ModelsTab({ symbol, intrinsicContent }: Props) {
         ))}
       </TabsList>
 
-      <div className="mt-3 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3">
-        <p className="text-xs font-semibold uppercase tracking-wide text-primary">Best suited to</p>
-        <p className="mt-1 text-sm">{activeSuitability}</p>
-      </div>
+      {activeModel === "intrinsic-valuation" && (
+        <div className="mt-3 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-primary">Best suited to</p>
+          <p className="mt-1 text-sm">{activeSuitability}</p>
+        </div>
+      )}
 
       <div className="mt-4">
         {activeModel === "intrinsic-valuation" ? (
@@ -76,28 +78,28 @@ export default function ModelsTab({ symbol, intrinsicContent }: Props) {
           <div className="flex items-center justify-center py-24 text-destructive text-sm">Failed to load model data. Please try again.</div>
         ) : <>
         <TabsContent value="graham" className="mt-0">
-          <GrahamModel data={data.graham} currentPrice={data.graham.currentPrice ?? null} />
+          <GrahamModel data={data.graham} currentPrice={data.graham.currentPrice ?? null} bestSuitedTo={activeSuitability} />
         </TabsContent>
         <TabsContent value="katsenelson" className="mt-0">
-          <KatsenelsonModel data={data.katsenelson} currentPrice={data.katsenelson.currentPrice ?? null} />
+          <KatsenelsonModel data={data.katsenelson} currentPrice={data.katsenelson.currentPrice ?? null} bestSuitedTo={activeSuitability} />
         </TabsContent>
         <TabsContent value="evebit" className="mt-0">
-          <EvEbitModel data={data.evEbit} currentPrice={data.graham.currentPrice ?? null} />
+          <EvEbitModel data={data.evEbit} currentPrice={data.graham.currentPrice ?? null} bestSuitedTo={activeSuitability} />
         </TabsContent>
         <TabsContent value="epv" className="mt-0">
-          <EpvModel data={data.epv} currentPrice={data.epv.currentPrice ?? null} />
+          <EpvModel data={data.epv} currentPrice={data.epv.currentPrice ?? null} bestSuitedTo={activeSuitability} />
         </TabsContent>
         <TabsContent value="owners" className="mt-0">
-          <OwnersEarningsModel data={data.ownersEarnings} currentPrice={data.ownersEarnings.currentPrice ?? null} />
+          <OwnersEarningsModel data={data.ownersEarnings} currentPrice={data.ownersEarnings.currentPrice ?? null} bestSuitedTo={activeSuitability} />
         </TabsContent>
         <TabsContent value="riv" className="mt-0">
-          <RivModel data={data.riv} currentPrice={data.riv.currentPrice ?? null} />
+          <RivModel data={data.riv} currentPrice={data.riv.currentPrice ?? null} bestSuitedTo={activeSuitability} />
         </TabsContent>
         <TabsContent value="nav" className="mt-0">
-          <NavModel data={data.nav} />
+          <NavModel data={data.nav} bestSuitedTo={activeSuitability} />
         </TabsContent>
         <TabsContent value="ddm" className="mt-0">
-          <DdmModel data={data.ddm} currentPrice={data.ddm.currentPrice ?? null} />
+          <DdmModel data={data.ddm} currentPrice={data.ddm.currentPrice ?? null} bestSuitedTo={activeSuitability} />
         </TabsContent>
         </>}
       </div>

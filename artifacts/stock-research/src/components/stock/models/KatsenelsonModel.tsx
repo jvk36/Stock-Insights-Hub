@@ -3,11 +3,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Info, AlertCircle } from "lucide-react";
 import type { KatsenelsonData, GrahamEpsRow } from "@workspace/api-client-react";
-import { EditableInputsCard, EditableSliderField } from "./EditableModelInputs";
+import { EditableInputsCard, EditableSliderField, ModelTopHero } from "./EditableModelInputs";
 
 interface Props {
   data: KatsenelsonData;
   currentPrice: number | null;
+  bestSuitedTo?: string;
 }
 
 function fmt(v: number | null, prefix = "$", dec = 2): string {
@@ -38,7 +39,7 @@ function NoteBox({ children }: { children: React.ReactNode }) {
   );
 }
 
-export default function KatsenelsonModel({ data, currentPrice }: Props) {
+export default function KatsenelsonModel({ data, currentPrice, bestSuitedTo }: Props) {
   const [rb, setRb] = useState(1.0);
   const [rf, setRf] = useState(1.0);
   const [re, setRe] = useState(1.0);
@@ -113,15 +114,67 @@ export default function KatsenelsonModel({ data, currentPrice }: Props) {
 
   return (
     <div className="space-y-6">
-      <div className="p-4 rounded-lg bg-card border border-border">
-        <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide mb-1">Best For</h3>
-        <p className="text-sm">
-          <strong>Value-oriented businesses</strong> with steady, predictable earnings. Unlike models that rely
-          on volatile market sentiment or speculative growth, Katsenelson's Absolute PE calculates what a stock's
-          P/E ratio <em>should be</em> based solely on fundamental merits — growth, dividends, and risk —
-          independent of current market multiples.
-        </p>
-      </div>
+      <ModelTopHero
+        bestSuitedTo={bestSuitedTo}
+        bestFor={
+          <>
+            <strong>Value-oriented businesses</strong> with steady, predictable earnings. Unlike models that rely
+            on volatile market sentiment or speculative growth, Katsenelson's Absolute PE calculates what a stock's
+            P/E ratio <em>should be</em> based solely on fundamental merits — growth, dividends, and risk —
+            independent of current market multiples.
+          </>
+        }
+        editablePanel={
+          <EditableInputsCard
+            title="Risk Multipliers"
+            subtitle="Drag any slider below to apply risk discounts — Absolute PE updates live."
+            isModified={rb !== 1.0 || rf !== 1.0 || re !== 1.0}
+            onReset={() => {
+              setRb(1.0);
+              setRf(1.0);
+              setRe(1.0);
+            }}
+            contentClassName="space-y-0 grid grid-cols-1 md:grid-cols-3 gap-4"
+          >
+            <EditableSliderField
+              label="Business Risk (Rb)"
+              value={rb}
+              onChange={setRb}
+              min={0.70}
+              max={1.00}
+              step={0.01}
+              minLabel="0.70 (High Risk)"
+              maxLabel="1.00 (Default)"
+              isModified={rb !== 1.0}
+              description="Reflects the volatility and predictability of the company's revenue and operating model. Default 1.0 = minimal business risk."
+            />
+            <EditableSliderField
+              label="Financial Risk (Rf)"
+              value={rf}
+              onChange={setRf}
+              min={0.70}
+              max={1.00}
+              step={0.01}
+              minLabel="0.70 (High Risk)"
+              maxLabel="1.00 (Default)"
+              isModified={rf !== 1.0}
+              description="Captures balance sheet risk — primarily debt levels. Default 1.0 = conservative, well-funded balance sheet."
+            />
+            <EditableSliderField
+              label="Earnings Visibility (Re)"
+              value={re}
+              onChange={setRe}
+              min={0.70}
+              max={1.00}
+              step={0.01}
+              minLabel="0.70 (High Risk)"
+              maxLabel="1.00 (Default)"
+              isModified={re !== 1.0}
+              description="How consistent and predictable future earnings are. Default 1.0 = high earnings certainty."
+            />
+          </EditableInputsCard>
+        }
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
@@ -283,54 +336,6 @@ export default function KatsenelsonModel({ data, currentPrice }: Props) {
               </CardContent>
             </Card>
           )}
-
-          <EditableInputsCard
-            title="Risk Multipliers"
-            subtitle="Drag any slider below to apply risk discounts — Absolute PE updates live."
-            isModified={rb !== 1.0 || rf !== 1.0 || re !== 1.0}
-            onReset={() => {
-              setRb(1.0);
-              setRf(1.0);
-              setRe(1.0);
-            }}
-          >
-            <EditableSliderField
-              label="Business Risk (Rb)"
-              value={rb}
-              onChange={setRb}
-              min={0.70}
-              max={1.00}
-              step={0.01}
-              minLabel="0.70 (High Risk)"
-              maxLabel="1.00 (Default)"
-              isModified={rb !== 1.0}
-              description="Reflects the volatility and predictability of the company's revenue and operating model. A cyclical business (e.g. mining) warrants a lower Rb than a stable consumer staple. Default 1.0 = minimal business risk."
-            />
-            <EditableSliderField
-              label="Financial Risk (Rf)"
-              value={rf}
-              onChange={setRf}
-              min={0.70}
-              max={1.00}
-              step={0.01}
-              minLabel="0.70 (High Risk)"
-              maxLabel="1.00 (Default)"
-              isModified={rf !== 1.0}
-              description="Captures balance sheet risk — primarily debt levels. A company with significant leverage has greater risk of financial distress. Default 1.0 = conservative, well-funded balance sheet."
-            />
-            <EditableSliderField
-              label="Earnings Visibility (Re)"
-              value={re}
-              onChange={setRe}
-              min={0.70}
-              max={1.00}
-              step={0.01}
-              minLabel="0.70 (High Risk)"
-              maxLabel="1.00 (Default)"
-              isModified={re !== 1.0}
-              description="How consistent and predictable future earnings are. A company with lumpy, project-based revenues or high analyst estimate dispersion warrants a lower Re. Default 1.0 = high earnings certainty."
-            />
-          </EditableInputsCard>
 
           <Card>
             <CardHeader className="pb-3"><CardTitle className="text-sm">Model Notes</CardTitle></CardHeader>

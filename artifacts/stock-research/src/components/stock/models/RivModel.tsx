@@ -3,11 +3,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Info, AlertCircle } from "lucide-react";
 import type { RivData } from "@workspace/api-client-react";
-import { EditableField, EditableInputsCard } from "./EditableModelInputs";
+import { EditableField, EditableInputsCard, ModelTopHero } from "./EditableModelInputs";
 
 interface Props {
   data: RivData;
   currentPrice: number | null;
+  bestSuitedTo?: string;
 }
 
 function fmt(v: number | null, dec = 2): string {
@@ -47,7 +48,7 @@ interface ProjectionRow {
   pvRI: number;
 }
 
-export default function RivModel({ data, currentPrice }: Props) {
+export default function RivModel({ data, currentPrice, bestSuitedTo }: Props) {
   const [discountRate, setDiscountRate] = useState(12);
   const [projectionYears, setProjectionYears] = useState(10);
 
@@ -120,16 +121,48 @@ export default function RivModel({ data, currentPrice }: Props) {
 
   return (
     <div className="space-y-6">
-      <div className="p-4 rounded-lg bg-card border border-border">
-        <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide mb-1">Best For</h3>
-        <p className="text-sm">
-          <strong>Low-growth and mature businesses</strong>, especially regulated financial institutions, companies
-          with negative free cash flow but positive economic earnings, and businesses where terminal value is
-          uncertain. The Residual Income Valuation (RIV) model anchors valuation to current <em>book value</em>
-          rather than speculative terminal cash flows, reducing dependence on long-term growth assumptions.
-          It measures value creation as the excess return above the cost of equity capital.
-        </p>
-      </div>
+      <ModelTopHero
+        bestSuitedTo={bestSuitedTo}
+        bestFor={
+          <>
+            <strong>Low-growth and mature businesses</strong>, especially regulated financial institutions, companies
+            with negative free cash flow but positive economic earnings, and businesses where terminal value is
+            uncertain. Anchors valuation to current <em>book value</em> and measures excess return above the cost of equity.
+          </>
+        }
+        editablePanel={
+          <EditableInputsCard
+            title="Model Parameters"
+            isModified={discountRate !== 12 || projectionYears !== 10}
+            onReset={() => {
+              setDiscountRate(12);
+              setProjectionYears(10);
+            }}
+            contentClassName="space-y-0 grid grid-cols-1 md:grid-cols-2 gap-4"
+          >
+            <EditableField
+              label="Discount Rate / Cost of Equity"
+              value={discountRate}
+              onChange={setDiscountRate}
+              min={1}
+              max={50}
+              unit="%"
+              isModified={discountRate !== 12}
+              hint={`Your required return on equity. Default 12% — a conservative hurdle rate for mature businesses. For CAPM-based estimate: Risk-Free Rate + Beta (${(data.beta ?? 1.0).toFixed(2)}) × ERP.`}
+            />
+            <EditableField
+              label="Projection Years"
+              value={projectionYears}
+              onChange={v => setProjectionYears(Math.min(20, Math.max(1, Math.round(v))))}
+              min={1}
+              max={20}
+              unit="yrs"
+              isModified={projectionYears !== 10}
+              hint="How many years to project excess returns before assuming RI fades to zero. 10 years is a reasonable horizon for most mature businesses. Beyond 15 years, uncertainty compounds significantly."
+            />
+          </EditableInputsCard>
+        }
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
@@ -313,36 +346,6 @@ export default function RivModel({ data, currentPrice }: Props) {
               </CardContent>
             </Card>
           )}
-
-          <EditableInputsCard
-            title="Model Parameters"
-            isModified={discountRate !== 12 || projectionYears !== 10}
-            onReset={() => {
-              setDiscountRate(12);
-              setProjectionYears(10);
-            }}
-          >
-            <EditableField
-              label="Discount Rate / Cost of Equity"
-              value={discountRate}
-              onChange={setDiscountRate}
-              min={1}
-              max={50}
-              unit="%"
-              isModified={discountRate !== 12}
-              hint={`Your required return on equity. Default 12% — a conservative hurdle rate for mature businesses. For CAPM-based estimate: Risk-Free Rate + Beta (${(data.beta ?? 1.0).toFixed(2)}) × ERP.`}
-            />
-            <EditableField
-              label="Projection Years"
-              value={projectionYears}
-              onChange={v => setProjectionYears(Math.min(20, Math.max(1, Math.round(v))))}
-              min={1}
-              max={20}
-              unit="yrs"
-              isModified={projectionYears !== 10}
-              hint="How many years to project excess returns before assuming RI fades to zero. 10 years is a reasonable horizon for most mature businesses. Beyond 15 years, uncertainty compounds significantly."
-            />
-          </EditableInputsCard>
 
           <Card>
             <CardHeader className="pb-3"><CardTitle className="text-sm">Key Insights</CardTitle></CardHeader>

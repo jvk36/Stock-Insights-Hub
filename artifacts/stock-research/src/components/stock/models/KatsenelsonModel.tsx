@@ -12,7 +12,7 @@ interface Props {
 
 function fmt(v: number | null, prefix = "$", dec = 2): string {
   if (v == null || isNaN(v)) return "—";
-  return `${prefix}${v.toFixed(dec)}`;
+  return v < 0 ? `-${prefix}${Math.abs(v).toFixed(dec)}` : `${prefix}${v.toFixed(dec)}`;
 }
 
 function pct(v: number | null, dec = 1): string {
@@ -45,7 +45,15 @@ export default function KatsenelsonModel({ data, currentPrice }: Props) {
 
   const result = useMemo(() => {
     const ttmEps = data.ttmEps ?? null;
-    if (ttmEps == null || ttmEps <= 0) return { incalculable: true as const, reason: "TTM EPS is unavailable or negative — the company is not currently profitable." };
+    if (ttmEps == null || ttmEps <= 0) {
+      return {
+        incalculable: true as const,
+        reason:
+          ttmEps != null
+            ? `TTM EPS is ${fmt(ttmEps)} — the company is not currently profitable, so an earnings-multiple valuation would be non-positive.`
+            : "TTM EPS is unavailable — the company does not have positive trailing earnings.",
+      };
+    }
 
     const rawGrowth = data.epsGrowthRate ?? null;
     const cappedGrowthDecimal = rawGrowth != null ? Math.min(rawGrowth, 0.16) : null;
@@ -60,6 +68,21 @@ export default function KatsenelsonModel({ data, currentPrice }: Props) {
     const basePE = 8 + growthPoints + yieldPoints;
     const absolutePE = basePE * rb * rf * re;
     const intrinsicValue = ttmEps * absolutePE;
+
+    if (!Number.isFinite(basePE) || basePE < 0) {
+      return {
+        incalculable: true as const,
+        reason: `Historical EPS growth (${cappedGrowthPct != null ? `${cappedGrowthPct.toFixed(1)}%` : "negative"}) subtracts ${Math.abs(growthPoints).toFixed(2)} PE points from the base P/E of 8.0${yieldPoints > 0 ? ` (plus ${yieldPoints.toFixed(2)} dividend yield points)` : ""}, resulting in a negative Base Fair P/E (${basePE.toFixed(2)}×) and a negative fair value (${fmt(intrinsicValue)}). The Absolute P/E model requires earnings growth high enough to keep the fair P/E non-negative.`,
+      };
+    }
+
+    if (!Number.isFinite(intrinsicValue) || intrinsicValue < 0) {
+      return {
+        incalculable: true as const,
+        reason: "The resulting Absolute P/E fair value is negative or undefined under the current inputs and cannot be reported as a valid valuation.",
+      };
+    }
+
     const upside = currentPrice != null ? ((intrinsicValue - currentPrice) / currentPrice) * 100 : null;
 
     return {
@@ -78,7 +101,7 @@ export default function KatsenelsonModel({ data, currentPrice }: Props) {
       intrinsicValue,
       upside,
     };
-  }, [data, rb, rf, re]);
+  }, [data, rb, rf, re, currentPrice]);
 
   const epsHistory = (data.epsHistory ?? []).sort((a: GrahamEpsRow, b: GrahamEpsRow) => a.year.localeCompare(b.year));
   const positiveEps = epsHistory.filter((r: GrahamEpsRow) => r.eps != null && r.eps > 0);

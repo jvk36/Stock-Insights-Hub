@@ -12,7 +12,7 @@ interface Props {
 
 function fmt(v: number | null, prefix = "$", decimals = 2): string {
   if (v == null || isNaN(v)) return "—";
-  return `${prefix}${v.toFixed(decimals)}`;
+  return v < 0 ? `-${prefix}${Math.abs(v).toFixed(decimals)}` : `${prefix}${v.toFixed(decimals)}`;
 }
 
 function pct(v: number | null, decimals = 1): string {
@@ -50,8 +50,20 @@ export default function GrahamModel({ data, currentPrice }: Props) {
 
     const validEpsVals = sorted.map(r => r.eps as number).filter(v => v > 0);
     const trailingEps = data.trailingEps ?? null;
-    const isNegative = (trailingEps != null && trailingEps <= 0) || validEpsVals.length === 0;
-    if (isNegative) return { incalculable: true as const };
+    if (trailingEps != null && trailingEps <= 0) {
+      return {
+        incalculable: true as const,
+        sorted,
+        reason: `Trailing EPS is ${fmt(trailingEps)}. The Graham Growth model requires positive earnings because multiplying negative EPS produces a negative, meaningless fair value.`,
+      };
+    }
+    if (validEpsVals.length === 0) {
+      return {
+        incalculable: true as const,
+        sorted,
+        reason: "No positive historical annual EPS is available. The Graham Growth model requires positive earnings.",
+      };
+    }
 
     const sortedVals = [...validEpsVals].sort((a, b) => a - b);
     const mid = Math.floor(sortedVals.length / 2);
@@ -74,10 +86,34 @@ export default function GrahamModel({ data, currentPrice }: Props) {
     const Y = Math.max(bondYield, yFloor);
     const floorApplied = bondYield < yFloor;
 
+    if (!Number.isFinite(Y) || Y <= 0) {
+      return {
+        incalculable: true as const,
+        sorted,
+        reason: "Effective bond yield (Y) must be greater than 0% to compute Graham's interest-rate adjustment (4.4 ÷ Y).",
+      };
+    }
+
     const growthMultiplier = 8.5 + 2 * g;
+    if (growthMultiplier < 0) {
+      return {
+        incalculable: true as const,
+        sorted,
+        reason: `Historical EPS CAGR is ${pct(g)}, which makes Graham's growth multiplier (8.5 + 2g = ${growthMultiplier.toFixed(2)}) negative and would produce a negative fair value. This model requires EPS growth above -4.25%.`,
+      };
+    }
+
     const rateAdjustment = 4.4 / Y;
     const V = baseEps * growthMultiplier * rateAdjustment;
     const fairValue = V * (1 - marginOfSafety / 100);
+
+    if (!Number.isFinite(fairValue) || fairValue < 0) {
+      return {
+        incalculable: true as const,
+        sorted,
+        reason: "The resulting Graham fair value is negative or undefined under the current inputs and cannot be reported as a valid valuation.",
+      };
+    }
 
     const upside =
       currentPrice != null && fairValue > 0
@@ -117,6 +153,55 @@ export default function GrahamModel({ data, currentPrice }: Props) {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
+          {result.sorted.length > 0 && (
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base">EPS History (up to 10 years)</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-border">
+                        <th className="text-left py-2 font-medium text-muted-foreground">Year</th>
+                        <th className="text-right py-2 font-medium text-muted-foreground">EPS</th>
+                        <th className="text-right py-2 font-medium text-muted-foreground">YoY Change</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {result.sorted.map((row, i) => {
+                        const prev = result.sorted[i - 1]?.eps;
+                        const yoy =
+                          prev != null && prev > 0 && row.eps != null
+                            ? ((row.eps - prev) / prev) * 100
+                            : null;
+                        return (
+                          <tr key={row.year} className="border-b border-border/50 hover:bg-muted/30">
+                            <td className="py-2 font-mono">{row.year}</td>
+                            <td className={`py-2 text-right font-mono ${row.eps != null && row.eps < 0 ? "text-destructive" : ""}`}>
+                              {row.eps != null ? fmt(row.eps) : "—"}
+                            </td>
+                            <td className="py-2 text-right">
+                              {yoy != null ? (
+                                <span className={yoy >= 0 ? "text-success" : "text-destructive"}>
+                                  {yoy >= 0 ? "+" : ""}{yoy.toFixed(1)}%
+                                </span>
+                              ) : "—"}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                <p className="text-xs text-muted-foreground mt-3">
+                  EPS computed as Net Income ÷ Diluted Average Shares for each year, reflecting the actual
+                  share count reported in that year's annual filing.
+                </p>
+              </CardContent>
+            </Card>
+          )}
+
           {result.incalculable ? (
             <Card>
               <CardContent className="pt-6">
@@ -124,137 +209,85 @@ export default function GrahamModel({ data, currentPrice }: Props) {
                   <AlertCircle className="w-5 h-5 text-destructive mt-0.5 shrink-0" />
                   <div>
                     <p className="font-semibold text-destructive">Incalculable</p>
-                    <p className="text-sm text-muted-foreground mt-1">
-                      The Graham model requires positive EPS. This company has negative or zero earnings,
-                      which makes the formula mathematically invalid.
-                    </p>
+                    <p className="text-sm text-muted-foreground mt-1">{result.reason}</p>
                   </div>
                 </div>
               </CardContent>
             </Card>
           ) : (
-            <>
-              <Card>
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-base">EPS History (up to 10 years)</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead>
-                        <tr className="border-b border-border">
-                          <th className="text-left py-2 font-medium text-muted-foreground">Year</th>
-                          <th className="text-right py-2 font-medium text-muted-foreground">EPS</th>
-                          <th className="text-right py-2 font-medium text-muted-foreground">YoY Change</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {result.sorted.map((row, i) => {
-                          const prev = result.sorted[i - 1]?.eps;
-                          const yoy =
-                            prev != null && prev > 0 && row.eps != null
-                              ? ((row.eps - prev) / prev) * 100
-                              : null;
-                          return (
-                            <tr key={row.year} className="border-b border-border/50 hover:bg-muted/30">
-                              <td className="py-2 font-mono">{row.year}</td>
-                              <td className="py-2 text-right font-mono">
-                                {row.eps != null ? fmt(row.eps) : "—"}
-                              </td>
-                              <td className="py-2 text-right">
-                                {yoy != null ? (
-                                  <span className={yoy >= 0 ? "text-success" : "text-destructive"}>
-                                    {yoy >= 0 ? "+" : ""}{yoy.toFixed(1)}%
-                                  </span>
-                                ) : "—"}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                  <p className="text-xs text-muted-foreground mt-3">
-                    EPS computed as Net Income ÷ Diluted Average Shares for each year, reflecting the actual
-                    share count reported in that year's annual filing.
-                  </p>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-base">Valuation Steps</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  {[
-                    {
-                      step: "1",
-                      label: "Median EPS (historical)",
-                      value: fmt(result.medianEps),
-                      note: "Median of all positive historical EPS values — smooths out one-time outliers.",
-                    },
-                    {
-                      step: "2",
-                      label: "Trailing EPS (used in formula)",
-                      value: fmt(result.baseEps),
-                      note: "Most recent twelve-month EPS from Yahoo Finance. Used as the earnings base for the formula.",
-                    },
-                    {
-                      step: "3",
-                      label: `EPS Growth Rate (g) — ${result.capped ? "capped" : "computed"}`,
-                      value: (
-                        <span>
-                          {pct(result.g)}
-                          {result.capped && (
-                            <Badge variant="outline" className="ml-2 text-xs text-amber-700 border-amber-300">
-                              Capped at 20%
-                            </Badge>
-                          )}
-                        </span>
-                      ),
-                      note: `CAGR of historical EPS from first to last available year.${result.capped ? ` Raw rate was ${pct(result.rawG)} — capped at 20% to prevent unrealistic valuations.` : ""} Graham designed this for slow-growing businesses; high g values produce inflated intrinsic values.`,
-                    },
-                    {
-                      step: "4",
-                      label: "Growth Multiplier (8.5 + 2g)",
-                      value: result.growthMultiplier.toFixed(2),
-                      note: `Graham's fair P/E for this growth profile. 8.5 is the baseline P/E for a no-growth company; adding 2× the growth rate rewards higher earnings growth.`,
-                    },
-                    {
-                      step: "5",
-                      label: `Rate Adjustment (4.4 ÷ ${result.Y.toFixed(1)}%)`,
-                      value: result.rateAdjustment.toFixed(3),
-                      note: `4.4 was the AAA bond yield when Graham wrote Security Analysis. Dividing by today's yield adjusts intrinsic value for the current interest-rate environment. Higher rates → smaller multiplier → lower intrinsic value.${result.floorApplied ? ` Floor of ${yFloor}% applied (entered rate of ${bondYield}% was below floor).` : ""}`,
-                    },
-                    {
-                      step: "6",
-                      label: "Intrinsic Value (V = EPS × 8.5+2g × 4.4/Y)",
-                      value: fmt(result.V),
-                      note: "Graham's formula: V = EPS × (8.5 + 2g) × (4.4 / Y). This is the theoretical fair price before applying a margin of safety.",
-                    },
-                    {
-                      step: "7",
-                      label: `Fair Value (V × ${(100 - marginOfSafety)}%)`,
-                      value: fmt(result.fairValue),
-                      note: `Intrinsic Value discounted by your ${marginOfSafety}% margin of safety. Graham's core principle: buy at a meaningful discount to intrinsic value to protect against errors in estimation.`,
-                    },
-                  ].map(({ step, label, value, note }) => (
-                    <div key={step} className="flex gap-3 p-3 rounded-lg border border-border bg-muted/20">
-                      <div className="w-6 h-6 rounded-full bg-primary text-primary-foreground text-xs flex items-center justify-center shrink-0 font-bold">
-                        {step}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between gap-2 flex-wrap">
-                          <span className="text-sm font-medium">{label}</span>
-                          <span className="font-mono font-semibold text-primary">{value}</span>
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-1">{note}</p>
-                      </div>
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base">Valuation Steps</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {[
+                  {
+                    step: "1",
+                    label: "Median EPS (historical)",
+                    value: fmt(result.medianEps),
+                    note: "Median of all positive historical EPS values — smooths out one-time outliers.",
+                  },
+                  {
+                    step: "2",
+                    label: "Trailing EPS (used in formula)",
+                    value: fmt(result.baseEps),
+                    note: "Most recent twelve-month EPS from Yahoo Finance. Used as the earnings base for the formula.",
+                  },
+                  {
+                    step: "3",
+                    label: `EPS Growth Rate (g) — ${result.capped ? "capped" : "computed"}`,
+                    value: (
+                      <span>
+                        {pct(result.g)}
+                        {result.capped && (
+                          <Badge variant="outline" className="ml-2 text-xs text-amber-700 border-amber-300">
+                            Capped at 20%
+                          </Badge>
+                        )}
+                      </span>
+                    ),
+                    note: `CAGR of historical EPS from first to last available year.${result.capped ? ` Raw rate was ${pct(result.rawG)} — capped at 20% to prevent unrealistic valuations.` : ""} Graham designed this for slow-growing businesses; high g values produce inflated intrinsic values.`,
+                  },
+                  {
+                    step: "4",
+                    label: "Growth Multiplier (8.5 + 2g)",
+                    value: result.growthMultiplier.toFixed(2),
+                    note: `Graham's fair P/E for this growth profile. 8.5 is the baseline P/E for a no-growth company; adding 2× the growth rate rewards higher earnings growth.`,
+                  },
+                  {
+                    step: "5",
+                    label: `Rate Adjustment (4.4 ÷ ${result.Y.toFixed(1)}%)`,
+                    value: result.rateAdjustment.toFixed(3),
+                    note: `4.4 was the AAA bond yield when Graham wrote Security Analysis. Dividing by today's yield adjusts intrinsic value for the current interest-rate environment. Higher rates → smaller multiplier → lower intrinsic value.${result.floorApplied ? ` Floor of ${yFloor}% applied (entered rate of ${bondYield}% was below floor).` : ""}`,
+                  },
+                  {
+                    step: "6",
+                    label: "Intrinsic Value (V = EPS × 8.5+2g × 4.4/Y)",
+                    value: fmt(result.V),
+                    note: "Graham's formula: V = EPS × (8.5 + 2g) × (4.4 / Y). This is the theoretical fair price before applying a margin of safety.",
+                  },
+                  {
+                    step: "7",
+                    label: `Fair Value (V × ${(100 - marginOfSafety)}%)`,
+                    value: fmt(result.fairValue),
+                    note: `Intrinsic Value discounted by your ${marginOfSafety}% margin of safety. Graham's core principle: buy at a meaningful discount to intrinsic value to protect against errors in estimation.`,
+                  },
+                ].map(({ step, label, value, note }) => (
+                  <div key={step} className="flex gap-3 p-3 rounded-lg border border-border bg-muted/20">
+                    <div className="w-6 h-6 rounded-full bg-primary text-primary-foreground text-xs flex items-center justify-center shrink-0 font-bold">
+                      {step}
                     </div>
-                  ))}
-                </CardContent>
-              </Card>
-            </>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className="text-sm font-medium">{label}</span>
+                        <span className="font-mono font-semibold text-primary">{value}</span>
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-1">{note}</p>
+                    </div>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
           )}
         </div>
 
@@ -331,7 +364,7 @@ export default function GrahamModel({ data, currentPrice }: Props) {
             </CardHeader>
             <CardContent className="space-y-3">
               <NoteBox>
-                <strong>Negative EPS:</strong> If this company reports a net loss, the Graham formula produces a negative or meaningless intrinsic value and is flagged as Incalculable.
+                <strong>Negative EPS or Steeply Declining Growth:</strong> If this company reports a net loss, or if historical EPS CAGR is below −4.25% (making 8.5 + 2g negative), the Graham formula would produce a negative fair value and is flagged as Incalculable.
               </NoteBox>
               <NoteBox>
                 <strong>Interest Rate Sensitivity:</strong> When Y drops near zero (as in 2020–21), the formula produces astronomical values. Always apply a sensible rate floor (≥3%) to keep results grounded.

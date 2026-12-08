@@ -1,10 +1,9 @@
 import { useState, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { NumericInput } from "@/components/ui/numeric-input";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Info, AlertCircle } from "lucide-react";
 import type { RivData } from "@workspace/api-client-react";
+import { EditableField, EditableInputsCard } from "./EditableModelInputs";
 
 interface Props {
   data: RivData;
@@ -154,7 +153,7 @@ export default function RivModel({ data, currentPrice }: Props) {
                   {
                     label: "Discount Rate (r)",
                     value: fmtPct(discountRate),
-                    note: "Your required return on equity (cost of equity). If ROE > r, the business creates economic value; if ROE < r, it destroys value.",
+                    note: "Your required return on equity (editable under Model Parameters). If ROE > r, the business creates economic value; if ROE < r, it destroys value.",
                   },
                   {
                     label: "Beta",
@@ -315,38 +314,35 @@ export default function RivModel({ data, currentPrice }: Props) {
             </Card>
           )}
 
-          <Card>
-            <CardHeader className="pb-3"><CardTitle className="text-sm">Model Parameters</CardTitle></CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium">Discount Rate / Cost of Equity (%)</Label>
-                <NumericInput
-                  min={1}
-                  max={50}
-                  value={discountRate}
-                  onChange={setDiscountRate}
-                  className="h-8 text-sm"
-                />
-                <p className="text-xs text-muted-foreground">
-                  Your required return on equity. Default 12% — a conservative hurdle rate for mature businesses.
-                  For CAPM-based estimate: Risk-Free Rate + Beta ({(data.beta ?? 1.0).toFixed(2)}) × ERP.
-                </p>
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium">Projection Years</Label>
-                <NumericInput
-                  min={1}
-                  max={20}
-                  value={projectionYears}
-                  onChange={v => setProjectionYears(Math.min(20, Math.max(1, Math.round(v))))}
-                  className="h-8 text-sm"
-                />
-                <p className="text-xs text-muted-foreground">
-                  How many years to project excess returns before assuming RI fades to zero. 10 years is a reasonable horizon for most mature businesses. Beyond 15 years, uncertainty compounds significantly.
-                </p>
-              </div>
-            </CardContent>
-          </Card>
+          <EditableInputsCard
+            title="Model Parameters"
+            isModified={discountRate !== 12 || projectionYears !== 10}
+            onReset={() => {
+              setDiscountRate(12);
+              setProjectionYears(10);
+            }}
+          >
+            <EditableField
+              label="Discount Rate / Cost of Equity"
+              value={discountRate}
+              onChange={setDiscountRate}
+              min={1}
+              max={50}
+              unit="%"
+              isModified={discountRate !== 12}
+              hint={`Your required return on equity. Default 12% — a conservative hurdle rate for mature businesses. For CAPM-based estimate: Risk-Free Rate + Beta (${(data.beta ?? 1.0).toFixed(2)}) × ERP.`}
+            />
+            <EditableField
+              label="Projection Years"
+              value={projectionYears}
+              onChange={v => setProjectionYears(Math.min(20, Math.max(1, Math.round(v))))}
+              min={1}
+              max={20}
+              unit="yrs"
+              isModified={projectionYears !== 10}
+              hint="How many years to project excess returns before assuming RI fades to zero. 10 years is a reasonable horizon for most mature businesses. Beyond 15 years, uncertainty compounds significantly."
+            />
+          </EditableInputsCard>
 
           <Card>
             <CardHeader className="pb-3"><CardTitle className="text-sm">Key Insights</CardTitle></CardHeader>

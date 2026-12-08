@@ -1,10 +1,9 @@
 import { useState, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { AlertCircle, Info } from "lucide-react";
 import type { EvEbitData, EvEbitHistoryRow } from "@workspace/api-client-react";
+import { EditableField, EditableInputsCard } from "./EditableModelInputs";
 
 interface Props {
   data: EvEbitData;
@@ -53,12 +52,12 @@ function NoteBox({ children }: { children: React.ReactNode }) {
 
 export default function EvEbitModel({ data, currentPrice }: Props) {
   const latestBalance = [...data.history].reverse().find(r => r.totalDebt != null);
-  const [preferredStockB, setPreferredStockB] = useState(0);
-  const [minorityInterestB, setMinorityInterestB] = useState(
+  const defaultMinorityInterestB =
     latestBalance?.minorityInterest != null
       ? parseFloat(((latestBalance.minorityInterest) / 1e9).toFixed(2))
-      : 0
-  );
+      : 0;
+  const [preferredStockB, setPreferredStockB] = useState(0);
+  const [minorityInterestB, setMinorityInterestB] = useState(defaultMinorityInterestB);
 
   const result = useMemo(() => {
     // Only use rows that have valid positive EBIT, revenue, AND historical EV
@@ -215,8 +214,8 @@ export default function EvEbitModel({ data, currentPrice }: Props) {
                       { label: "Shares Outstanding", value: fmtShares(data.sharesOutstanding ?? null), usedIn: "Intrinsic value per share" },
                       { label: "Total Debt", value: fmtB(latestBalance?.totalDebt ?? null), usedIn: "Net debt and equity value" },
                       { label: "Cash and Cash Equivalents", value: fmtB(latestBalance?.cash ?? null), usedIn: "Net debt and equity value" },
-                      { label: "Minority Interest", value: fmtB(latestBalance?.minorityInterest ?? null), usedIn: "Claims senior to common equity" },
-                      { label: "Preferred Stock", value: fmtB(preferredStockB * 1e9), usedIn: "Claims senior to common equity; adjustable assumption" },
+                      { label: "Minority Interest", value: fmtB(minorityInterestB * 1e9), usedIn: "Claims senior to common equity; editable on right" },
+                      { label: "Preferred Stock", value: fmtB(preferredStockB * 1e9), usedIn: "Claims senior to common equity; editable on right" },
                     ].map((row) => (
                       <tr key={row.label} className="border-b border-border/50">
                         <td className="py-2">{row.label}</td>
@@ -342,41 +341,36 @@ export default function EvEbitModel({ data, currentPrice }: Props) {
             </Card>
           )}
 
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm">Adjust Capital Structure</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium">Minority Interest ($ billions)</Label>
-                <Input
-                  type="number"
-                  step="0.1"
-                  min="0"
-                  value={minorityInterestB}
-                  onChange={e => setMinorityInterestB(parseFloat(e.target.value) || 0)}
-                  className="font-mono h-8 text-sm"
-                />
-                <p className="text-xs text-muted-foreground">
-                  Portion of subsidiaries not owned by the parent. Pre-filled from latest balance sheet. Ranks ahead of common equity.
-                </p>
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium">Preferred Stock ($ billions)</Label>
-                <Input
-                  type="number"
-                  step="0.1"
-                  min="0"
-                  value={preferredStockB}
-                  onChange={e => setPreferredStockB(parseFloat(e.target.value) || 0)}
-                  className="font-mono h-8 text-sm"
-                />
-                <p className="text-xs text-muted-foreground">
-                  Preferred shareholders receive dividends and liquidation preference before common equity holders. Default 0.
-                </p>
-              </div>
-            </CardContent>
-          </Card>
+          <EditableInputsCard
+            title="Adjust Capital Structure"
+            isModified={
+              Math.abs(minorityInterestB - defaultMinorityInterestB) > 1e-6 ||
+              Math.abs(preferredStockB) > 1e-6
+            }
+            onReset={() => {
+              setMinorityInterestB(defaultMinorityInterestB);
+              setPreferredStockB(0);
+            }}
+          >
+            <EditableField
+              label="Minority Interest"
+              value={minorityInterestB}
+              onChange={setMinorityInterestB}
+              min={0}
+              unit="$B"
+              isModified={Math.abs(minorityInterestB - defaultMinorityInterestB) > 1e-6}
+              hint="Portion of subsidiaries not owned by the parent. Pre-filled from latest balance sheet. Ranks ahead of common equity."
+            />
+            <EditableField
+              label="Preferred Stock"
+              value={preferredStockB}
+              onChange={setPreferredStockB}
+              min={0}
+              unit="$B"
+              isModified={Math.abs(preferredStockB) > 1e-6}
+              hint="Preferred shareholders receive dividends and liquidation preference before common equity holders. Default 0."
+            />
+          </EditableInputsCard>
 
           <Card>
             <CardHeader className="pb-3">

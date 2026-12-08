@@ -1,10 +1,9 @@
 import { useState, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { NumericInput } from "@/components/ui/numeric-input";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Info, AlertCircle } from "lucide-react";
 import type { EpvData, EpvHistoryRow } from "@workspace/api-client-react";
+import { EditableField, EditableInputsCard } from "./EditableModelInputs";
 
 interface Props {
   data: EpvData;
@@ -406,45 +405,63 @@ export default function EpvModel({ data, currentPrice }: Props) {
             </Card>
           )}
 
-          <Card>
-            <CardHeader className="pb-3"><CardTitle className="text-sm">WACC Calculation</CardTitle></CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium">Risk-Free Rate (%)</Label>
-                <NumericInput min={0} max={15} value={rfRate} onChange={setRfRate} className="h-8 text-sm" />
-                <p className="text-xs text-muted-foreground">Typically the 10-year government bond yield. Default 4.5% reflects current U.S. Treasury rates.</p>
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium">Equity Risk Premium (%)</Label>
-                <NumericInput min={0} max={15} value={erp} onChange={setErp} className="h-8 text-sm" />
-                <p className="text-xs text-muted-foreground">Additional return investors demand above the risk-free rate for owning equities. Damodaran's long-run estimate is 4.5%–5.5%. Default 5.0%.</p>
-              </div>
-              {result.incalculable === false && (
-                <div className="p-3 rounded-lg bg-muted/30 space-y-3 text-xs">
-                  <div>
-                    <div className="flex justify-between font-medium"><span>Cost of Equity (Ke)</span><span className="font-mono">{pct(result.ke)}</span></div>
-                    <p className="text-muted-foreground mt-0.5">Required return for shareholders, calculated with CAPM: {rfRate.toFixed(1)}% risk-free rate + {(data.beta ?? 1.0).toFixed(2)} beta × {erp.toFixed(1)}% equity risk premium.</p>
-                  </div>
-                  <div>
-                    <div className="flex justify-between font-medium"><span>Pre-tax Cost of Debt (Kd)</span><span className="font-mono">{pct(result.kd)}</span></div>
-                    <p className="text-muted-foreground mt-0.5">Interest expense ÷ total debt, constrained to a reasonable 2%–15% range. A 5% fallback is used when debt data is unavailable.</p>
-                  </div>
-                  <div>
-                    <div className="flex justify-between font-medium"><span>Equity Weight</span><span className="font-mono">{pct(result.equityWeight, 0)}</span></div>
-                    <p className="text-muted-foreground mt-0.5">Market capitalization ÷ (market capitalization + total debt).</p>
-                  </div>
-                  <div>
-                    <div className="flex justify-between font-medium"><span>Debt Weight</span><span className="font-mono">{pct(result.debtWeight, 0)}</span></div>
-                    <p className="text-muted-foreground mt-0.5">Total debt ÷ (market capitalization + total debt), equivalent to 1 − Equity Weight.</p>
-                  </div>
-                  <div className="pt-2 border-t border-border">
-                    <div className="flex justify-between font-semibold"><span>WACC</span><span className="font-mono text-primary">{pct(result.wacc)}</span></div>
-                    <p className="text-muted-foreground mt-0.5">Blended required return: Ke × Equity Weight + Kd × (1 − tax rate) × Debt Weight.</p>
-                  </div>
+          <EditableInputsCard
+            title="WACC Assumptions & Calculation"
+            subtitle="Edit the highlighted inputs below — WACC and EPV update live."
+            isModified={rfRate !== 4.5 || erp !== 5.0}
+            onReset={() => {
+              setRfRate(4.5);
+              setErp(5.0);
+            }}
+          >
+            <EditableField
+              label="Risk-Free Rate"
+              value={rfRate}
+              onChange={setRfRate}
+              min={0}
+              max={15}
+              unit="%"
+              isModified={rfRate !== 4.5}
+              hint="Typically the 10-year government bond yield. Default 4.5% reflects current U.S. Treasury rates."
+            />
+            <EditableField
+              label="Equity Risk Premium"
+              value={erp}
+              onChange={setErp}
+              min={0}
+              max={15}
+              unit="%"
+              isModified={erp !== 5.0}
+              hint="Additional return investors demand above the risk-free rate for owning equities. Damodaran's long-run estimate is 4.5%–5.5%. Default 5.0%."
+            />
+            {result.incalculable === false && (
+              <div className="p-3 rounded-lg bg-muted/40 border border-border/70 space-y-3 text-xs">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  Calculated from inputs above
+                </p>
+                <div>
+                  <div className="flex justify-between font-medium"><span>Cost of Equity (Ke)</span><span className="font-mono">{pct(result.ke)}</span></div>
+                  <p className="text-muted-foreground mt-0.5">Required return for shareholders, calculated with CAPM: {rfRate.toFixed(1)}% risk-free rate + {(data.beta ?? 1.0).toFixed(2)} beta × {erp.toFixed(1)}% equity risk premium.</p>
                 </div>
-              )}
-            </CardContent>
-          </Card>
+                <div>
+                  <div className="flex justify-between font-medium"><span>Pre-tax Cost of Debt (Kd)</span><span className="font-mono">{pct(result.kd)}</span></div>
+                  <p className="text-muted-foreground mt-0.5">Interest expense ÷ total debt, constrained to a reasonable 2%–15% range. A 5% fallback is used when debt data is unavailable.</p>
+                </div>
+                <div>
+                  <div className="flex justify-between font-medium"><span>Equity Weight</span><span className="font-mono">{pct(result.equityWeight, 0)}</span></div>
+                  <p className="text-muted-foreground mt-0.5">Market capitalization ÷ (market capitalization + total debt).</p>
+                </div>
+                <div>
+                  <div className="flex justify-between font-medium"><span>Debt Weight</span><span className="font-mono">{pct(result.debtWeight, 0)}</span></div>
+                  <p className="text-muted-foreground mt-0.5">Total debt ÷ (market capitalization + total debt), equivalent to 1 − Equity Weight.</p>
+                </div>
+                <div className="pt-2 border-t border-border">
+                  <div className="flex justify-between font-semibold"><span>WACC</span><span className="font-mono text-primary">{pct(result.wacc)}</span></div>
+                  <p className="text-muted-foreground mt-0.5">Blended required return: Ke × Equity Weight + Kd × (1 − tax rate) × Debt Weight.</p>
+                </div>
+              </div>
+            )}
+          </EditableInputsCard>
 
           <Card>
             <CardHeader className="pb-3"><CardTitle className="text-sm">Key Insights</CardTitle></CardHeader>

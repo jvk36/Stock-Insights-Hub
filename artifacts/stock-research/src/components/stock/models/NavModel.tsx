@@ -1,10 +1,9 @@
 import { useMemo, useState } from "react";
 import type { NavData } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { NumericInput } from "@/components/ui/numeric-input";
-import { Label } from "@/components/ui/label";
 import { Info, AlertCircle } from "lucide-react";
 import { calculateNav } from "@/lib/nav-calculations";
+import { EditableField, EditableInputsCard } from "./EditableModelInputs";
 
 interface Props {
   data: NavData;
@@ -20,48 +19,16 @@ function fmtBillions(value: number | null): string {
   return `$${(value / 1e9).toFixed(2)}B`;
 }
 
-function AssumptionInput({
-  label,
-  value,
-  onChange,
-  hint,
-}: {
-  label: string;
-  value: number;
-  onChange: (value: number) => void;
-  hint: string;
-}) {
-  return (
-    <div className="space-y-1.5">
-      <Label className="text-xs font-medium">{label}</Label>
-      <div className="relative">
-        <NumericInput
-          value={value}
-          onChange={onChange}
-          className="h-9 pr-8 font-mono"
-        />
-        <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
-          B
-        </span>
-      </div>
-      <p className="text-xs leading-relaxed text-muted-foreground">{hint}</p>
-    </div>
-  );
-}
-
 export default function NavModel({ data }: Props) {
-  const [propertyValue, setPropertyValue] = useState(
-    (data.propertyAssets ?? 0) / 1e9,
-  );
-  const [otherAssets, setOtherAssets] = useState(
-    (data.otherAssets ?? 0) / 1e9,
-  );
-  const [totalLiabilities, setTotalLiabilities] = useState(
-    (data.totalLiabilities ?? 0) / 1e9,
-  );
-  const [shares, setShares] = useState(
-    (data.sharesOutstanding ?? 0) / 1e9,
-  );
+  const defaultPropertyValue = (data.propertyAssets ?? 0) / 1e9;
+  const defaultOtherAssets = (data.otherAssets ?? 0) / 1e9;
+  const defaultTotalLiabilities = (data.totalLiabilities ?? 0) / 1e9;
+  const defaultShares = (data.sharesOutstanding ?? 0) / 1e9;
+
+  const [propertyValue, setPropertyValue] = useState(defaultPropertyValue);
+  const [otherAssets, setOtherAssets] = useState(defaultOtherAssets);
+  const [totalLiabilities, setTotalLiabilities] = useState(defaultTotalLiabilities);
+  const [shares, setShares] = useState(defaultShares);
 
   const result = useMemo(
     () =>
@@ -135,40 +102,59 @@ export default function NavModel({ data }: Props) {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm">Valuation Assumptions</CardTitle>
-              <p className="text-xs text-muted-foreground">
-                Replace carrying values with your fair-market estimates where appropriate.
-              </p>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <AssumptionInput
-                label="Fair Value of Properties / Primary Assets"
-                value={propertyValue}
-                onChange={setPropertyValue}
-                hint="For a REIT, estimate the market value of its real estate. For a fund or holding company, use the fair value of its principal investments."
-              />
-              <AssumptionInput
-                label="Other Assets"
-                value={otherAssets}
-                onChange={setOtherAssets}
-                hint="Cash, receivables, investments, and other assets not included in the primary asset estimate."
-              />
-              <AssumptionInput
-                label="Total Liabilities"
-                value={totalLiabilities}
-                onChange={setTotalLiabilities}
-                hint="All reported liabilities—not only interest-bearing debt."
-              />
-              <AssumptionInput
-                label="Shares Outstanding"
-                value={shares}
-                onChange={setShares}
-                hint="Current common shares outstanding."
-              />
-            </CardContent>
-          </Card>
+          <EditableInputsCard
+            title="Valuation Assumptions"
+            subtitle="Replace carrying values with your fair-market estimates — NAV updates live."
+            isModified={
+              Math.abs(propertyValue - defaultPropertyValue) > 1e-6 ||
+              Math.abs(otherAssets - defaultOtherAssets) > 1e-6 ||
+              Math.abs(totalLiabilities - defaultTotalLiabilities) > 1e-6 ||
+              Math.abs(shares - defaultShares) > 1e-6
+            }
+            onReset={() => {
+              setPropertyValue(defaultPropertyValue);
+              setOtherAssets(defaultOtherAssets);
+              setTotalLiabilities(defaultTotalLiabilities);
+              setShares(defaultShares);
+            }}
+          >
+            <EditableField
+              label="Fair Value of Properties / Primary Assets"
+              value={propertyValue}
+              onChange={setPropertyValue}
+              min={0}
+              unit="$B"
+              isModified={Math.abs(propertyValue - defaultPropertyValue) > 1e-6}
+              hint="For a REIT, estimate the market value of its real estate. For a fund or holding company, use the fair value of its principal investments."
+            />
+            <EditableField
+              label="Other Assets"
+              value={otherAssets}
+              onChange={setOtherAssets}
+              min={0}
+              unit="$B"
+              isModified={Math.abs(otherAssets - defaultOtherAssets) > 1e-6}
+              hint="Cash, receivables, investments, and other assets not included in the primary asset estimate."
+            />
+            <EditableField
+              label="Total Liabilities"
+              value={totalLiabilities}
+              onChange={setTotalLiabilities}
+              min={0}
+              unit="$B"
+              isModified={Math.abs(totalLiabilities - defaultTotalLiabilities) > 1e-6}
+              hint="All reported liabilities—not only interest-bearing debt."
+            />
+            <EditableField
+              label="Shares Outstanding"
+              value={shares}
+              onChange={setShares}
+              min={0}
+              unit="B"
+              isModified={Math.abs(shares - defaultShares) > 1e-6}
+              hint="Current common shares outstanding (in billions)."
+            />
+          </EditableInputsCard>
         </div>
 
         <div className="space-y-4 lg:col-span-2">

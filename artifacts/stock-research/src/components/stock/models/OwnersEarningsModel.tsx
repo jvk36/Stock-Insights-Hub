@@ -1,10 +1,9 @@
 import { useState, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { NumericInput } from "@/components/ui/numeric-input";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Info, AlertCircle } from "lucide-react";
 import type { OwnersEarningsData } from "@workspace/api-client-react";
+import { EditableField, EditableInputsCard } from "./EditableModelInputs";
 
 interface Props {
   data: OwnersEarningsData;
@@ -266,35 +265,35 @@ export default function OwnersEarningsModel({ data, currentPrice }: Props) {
             </Card>
           )}
 
-          <Card>
-            <CardHeader className="pb-3"><CardTitle className="text-sm">Earnings Multiplier</CardTitle></CardHeader>
-            <CardContent className="space-y-3">
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium">Multiplier (×)</Label>
-                <NumericInput
-                  min={1}
-                  max={50}
-                  value={multiplier}
-                  onChange={v => setMultiplier(Math.round(v))}
-                  className="h-8 text-sm"
-                />
-              </div>
-              <div className="p-3 rounded-lg bg-muted/30 text-xs space-y-1">
-                <p className="font-medium text-foreground mb-2">Multiplier ↔ Implied Return</p>
-                {[
-                  ["8×", "12.5% return"],
-                  ["10×", "10% return (default)"],
-                  ["12×", "8.3% return"],
-                  ["15×", "6.7% return"],
-                ].map(([m, r]) => (
-                  <div key={m} className={`flex justify-between ${multiplier === parseInt(m) ? "text-primary font-semibold" : "text-muted-foreground"}`}>
-                    <span>{m}</span><span>{r}</span>
-                  </div>
-                ))}
-              </div>
-              <p className="text-xs text-muted-foreground">Choose based on your required rate of return. A lower multiplier demands higher returns (more conservative). Adjust to reflect your investment hurdle rate.</p>
-            </CardContent>
-          </Card>
+          <EditableInputsCard
+            title="Earnings Multiplier"
+            isModified={multiplier !== 10}
+            onReset={() => setMultiplier(10)}
+          >
+            <EditableField
+              label="Multiplier"
+              value={multiplier}
+              onChange={v => setMultiplier(Math.round(v))}
+              min={1}
+              max={50}
+              unit="×"
+              isModified={multiplier !== 10}
+              hint="Choose based on your required rate of return. A lower multiplier demands higher returns (more conservative)."
+            />
+            <div className="p-3 rounded-lg bg-muted/40 border border-border/70 text-xs space-y-1">
+              <p className="font-medium text-foreground mb-2">Reference: Multiplier ↔ Implied Return</p>
+              {[
+                ["8×", "12.5% return"],
+                ["10×", "10% return (default)"],
+                ["12×", "8.3% return"],
+                ["15×", "6.7% return"],
+              ].map(([m, r]) => (
+                <div key={m} className={`flex justify-between ${multiplier === parseInt(m) ? "text-primary font-semibold" : "text-muted-foreground"}`}>
+                  <span>{m}</span><span>{r}</span>
+                </div>
+              ))}
+            </div>
+          </EditableInputsCard>
 
           <Card>
             <CardHeader className="pb-3"><CardTitle className="text-sm">Key Insights</CardTitle></CardHeader>

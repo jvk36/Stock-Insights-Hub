@@ -1,10 +1,9 @@
 import { useState, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { AlertCircle, Info } from "lucide-react";
 import type { GrahamData } from "@workspace/api-client-react";
+import { EditableField, EditableInputsCard } from "./EditableModelInputs";
 
 interface Props {
   data: GrahamData;
@@ -285,56 +284,46 @@ export default function GrahamModel({ data, currentPrice }: Props) {
             </Card>
           )}
 
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm">Adjust Inputs</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium">AAA Bond Yield (Y) — %</Label>
-                <Input
-                  type="number"
-                  step="0.1"
-                  min="0.1"
-                  value={bondYield}
-                  onChange={e => setBondYield(parseFloat(e.target.value) || 0)}
-                  className="font-mono h-8 text-sm"
-                />
-                <p className="text-xs text-muted-foreground">
-                  Current Moody's AAA corporate bond yield. Default ~5.0%. Check FRED or Bloomberg for today's rate.
-                </p>
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium">Rate Floor (Y floor) — %</Label>
-                <Input
-                  type="number"
-                  step="0.1"
-                  min="0"
-                  value={yFloor}
-                  onChange={e => setYFloor(parseFloat(e.target.value) || 0)}
-                  className="font-mono h-8 text-sm"
-                />
-                <p className="text-xs text-muted-foreground">
-                  Minimum Y used in the formula. Prevents absurdly high intrinsic values when rates are near zero (e.g., 2020–2021). Default 3%.
-                </p>
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium">Margin of Safety — %</Label>
-                <Input
-                  type="number"
-                  step="1"
-                  min="0"
-                  max="80"
-                  value={marginOfSafety}
-                  onChange={e => setMarginOfSafety(parseInt(e.target.value) || 0)}
-                  className="font-mono h-8 text-sm"
-                />
-                <p className="text-xs text-muted-foreground">
-                  Discount applied to intrinsic value before buying. Graham recommended 33–50%. Accounts for estimation errors and market surprises.
-                </p>
-              </div>
-            </CardContent>
-          </Card>
+          <EditableInputsCard
+            title="Adjust Inputs"
+            isModified={bondYield !== 5.0 || yFloor !== 3.0 || marginOfSafety !== 35}
+            onReset={() => {
+              setBondYield(5.0);
+              setYFloor(3.0);
+              setMarginOfSafety(35);
+            }}
+          >
+            <EditableField
+              label="AAA Bond Yield (Y)"
+              value={bondYield}
+              onChange={setBondYield}
+              min={0.1}
+              max={25}
+              unit="%"
+              isModified={bondYield !== 5.0}
+              hint="Current Moody's AAA corporate bond yield. Default ~5.0%. Check FRED or Bloomberg for today's rate."
+            />
+            <EditableField
+              label="Rate Floor (Y floor)"
+              value={yFloor}
+              onChange={setYFloor}
+              min={0}
+              max={20}
+              unit="%"
+              isModified={yFloor !== 3.0}
+              hint="Minimum Y used in the formula. Prevents absurdly high intrinsic values when rates are near zero (e.g., 2020–2021). Default 3%."
+            />
+            <EditableField
+              label="Margin of Safety"
+              value={marginOfSafety}
+              onChange={v => setMarginOfSafety(Math.round(v))}
+              min={0}
+              max={80}
+              unit="%"
+              isModified={marginOfSafety !== 35}
+              hint="Discount applied to intrinsic value before buying. Graham recommended 33–50%. Accounts for estimation errors and market surprises."
+            />
+          </EditableInputsCard>
 
           <Card>
             <CardHeader className="pb-3">

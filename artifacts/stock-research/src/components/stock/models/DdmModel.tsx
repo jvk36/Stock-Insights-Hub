@@ -1,10 +1,9 @@
 import { useState, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { NumericInput } from "@/components/ui/numeric-input";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { AlertCircle, Info } from "lucide-react";
 import type { DdmData } from "@workspace/api-client-react";
+import { EditableField, EditableInputsCard } from "./EditableModelInputs";
 
 interface Props {
   data: DdmData;
@@ -40,10 +39,9 @@ function NoteBox({ children }: { children: React.ReactNode }) {
 }
 
 export default function DdmModel({ data, currentPrice }: Props) {
+  const defaultBeta = data.beta != null ? parseFloat(data.beta.toFixed(2)) : 1.0;
   const [rfRate, setRfRate] = useState(4.3);
-  const [betaInput, setBetaInput] = useState(
-    data.beta != null ? parseFloat(data.beta.toFixed(2)) : 1.0
-  );
+  const [betaInput, setBetaInput] = useState(defaultBeta);
   const [erp, setErp] = useState(5.0);
   const [terminalGrowthInput, setTerminalGrowthInput] = useState(2.5);
 
@@ -368,65 +366,61 @@ export default function DdmModel({ data, currentPrice }: Props) {
             </Card>
           )}
 
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm">Model Assumptions (CAPM &amp; Growth)</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium">Risk-Free Rate (Rf) — %</Label>
-                <NumericInput
-                  min={0}
-                  max={20}
-                  value={rfRate}
-                  onChange={setRfRate}
-                  className="h-8 text-sm"
-                />
-                <p className="text-xs text-muted-foreground">
-                  10-year US Treasury yield. Default ~4.3%. This is the "risk-free" return investors can earn without taking equity risk.
-                </p>
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium">Beta (β)</Label>
-                <NumericInput
-                  min={0}
-                  max={5}
-                  value={betaInput}
-                  onChange={setBetaInput}
-                  className="h-8 text-sm"
-                />
-                <p className="text-xs text-muted-foreground">
-                  Measures how much the stock moves relative to the market. β = 1 means it moves with the market; β &gt; 1 means more volatile. Pre-filled from Yahoo Finance.
-                </p>
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium">Equity Risk Premium (ERP) — %</Label>
-                <NumericInput
-                  min={0}
-                  max={20}
-                  value={erp}
-                  onChange={setErp}
-                  className="h-8 text-sm"
-                />
-                <p className="text-xs text-muted-foreground">
-                  The extra return investors demand for holding equities over risk-free bonds. Damodaran's long-run US estimate is ~4.5–5.5%. Default 5%.
-                </p>
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium">Terminal Dividend Growth Rate — %</Label>
-                <NumericInput
-                  min={0}
-                  max={5}
-                  value={terminalGrowthInput}
-                  onChange={setTerminalGrowthInput}
-                  className="h-8 text-sm"
-                />
-                <p className="text-xs text-muted-foreground">
-                  Perpetual dividend growth from Year 6 onward. Default 2.5%, independent of recent dividend growth. Keep this in the low single digits and below the Cost of Equity.
-                </p>
-              </div>
-            </CardContent>
-          </Card>
+          <EditableInputsCard
+            title="Model Assumptions (CAPM & Growth)"
+            isModified={
+              rfRate !== 4.3 ||
+              Math.abs(betaInput - defaultBeta) > 1e-6 ||
+              erp !== 5.0 ||
+              terminalGrowthInput !== 2.5
+            }
+            onReset={() => {
+              setRfRate(4.3);
+              setBetaInput(defaultBeta);
+              setErp(5.0);
+              setTerminalGrowthInput(2.5);
+            }}
+          >
+            <EditableField
+              label="Risk-Free Rate (Rf)"
+              value={rfRate}
+              onChange={setRfRate}
+              min={0}
+              max={20}
+              unit="%"
+              isModified={rfRate !== 4.3}
+              hint='10-year US Treasury yield. Default ~4.3%. This is the "risk-free" return investors can earn without taking equity risk.'
+            />
+            <EditableField
+              label="Beta (β)"
+              value={betaInput}
+              onChange={setBetaInput}
+              min={0}
+              max={5}
+              isModified={Math.abs(betaInput - defaultBeta) > 1e-6}
+              hint="Measures how much the stock moves relative to the market. β = 1 means it moves with the market; β > 1 means more volatile. Pre-filled from Yahoo Finance."
+            />
+            <EditableField
+              label="Equity Risk Premium (ERP)"
+              value={erp}
+              onChange={setErp}
+              min={0}
+              max={20}
+              unit="%"
+              isModified={erp !== 5.0}
+              hint="The extra return investors demand for holding equities over risk-free bonds. Damodaran's long-run US estimate is ~4.5–5.5%. Default 5%."
+            />
+            <EditableField
+              label="Terminal Dividend Growth Rate"
+              value={terminalGrowthInput}
+              onChange={setTerminalGrowthInput}
+              min={0}
+              max={5}
+              unit="%"
+              isModified={terminalGrowthInput !== 2.5}
+              hint="Perpetual dividend growth from Year 6 onward. Default 2.5%, independent of recent dividend growth. Keep this in the low single digits and below the Cost of Equity."
+            />
+          </EditableInputsCard>
 
           <Card>
             <CardHeader className="pb-3">

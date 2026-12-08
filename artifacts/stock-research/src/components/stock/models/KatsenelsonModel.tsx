@@ -1,10 +1,9 @@
 import { useState, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Info, AlertCircle } from "lucide-react";
 import type { KatsenelsonData, GrahamEpsRow } from "@workspace/api-client-react";
+import { EditableInputsCard, EditableSliderField } from "./EditableModelInputs";
 
 interface Props {
   data: KatsenelsonData;
@@ -35,35 +34,6 @@ function NoteBox({ children }: { children: React.ReactNode }) {
     <div className="flex gap-2 p-3 rounded-lg bg-amber-50 border border-amber-200 text-sm text-amber-800">
       <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-amber-600" />
       <span>{children}</span>
-    </div>
-  );
-}
-
-function RiskInput({
-  label, value, onChange, description,
-}: {
-  label: string; value: number; onChange: (v: number) => void; description: string;
-}) {
-  return (
-    <div className="space-y-1.5">
-      <div className="flex items-center justify-between">
-        <Label className="text-xs font-medium">{label}</Label>
-        <span className="font-mono text-sm font-semibold text-primary">{value.toFixed(2)}</span>
-      </div>
-      <input
-        type="range"
-        min="0.70"
-        max="1.00"
-        step="0.01"
-        value={value}
-        onChange={e => onChange(parseFloat(e.target.value))}
-        className="w-full accent-primary"
-      />
-      <div className="flex justify-between text-xs text-muted-foreground">
-        <span>0.70 (High Risk)</span>
-        <span>1.00 (Default)</span>
-      </div>
-      <p className="text-xs text-muted-foreground">{description}</p>
     </div>
   );
 }
@@ -291,29 +261,53 @@ export default function KatsenelsonModel({ data, currentPrice }: Props) {
             </Card>
           )}
 
-          <Card>
-            <CardHeader className="pb-3"><CardTitle className="text-sm">Risk Multipliers</CardTitle></CardHeader>
-            <CardContent className="space-y-5">
-              <RiskInput
-                label="Business Risk (Rb)"
-                value={rb}
-                onChange={setRb}
-                description="Reflects the volatility and predictability of the company's revenue and operating model. A cyclical business (e.g. mining) warrants a lower Rb than a stable consumer staple. Default 1.0 = minimal business risk."
-              />
-              <RiskInput
-                label="Financial Risk (Rf)"
-                value={rf}
-                onChange={setRf}
-                description="Captures balance sheet risk — primarily debt levels. A company with significant leverage has greater risk of financial distress. Default 1.0 = conservative, well-funded balance sheet."
-              />
-              <RiskInput
-                label="Earnings Visibility (Re)"
-                value={re}
-                onChange={setRe}
-                description="How consistent and predictable future earnings are. A company with lumpy, project-based revenues or high analyst estimate dispersion warrants a lower Re. Default 1.0 = high earnings certainty."
-              />
-            </CardContent>
-          </Card>
+          <EditableInputsCard
+            title="Risk Multipliers"
+            subtitle="Drag any slider below to apply risk discounts — Absolute PE updates live."
+            isModified={rb !== 1.0 || rf !== 1.0 || re !== 1.0}
+            onReset={() => {
+              setRb(1.0);
+              setRf(1.0);
+              setRe(1.0);
+            }}
+          >
+            <EditableSliderField
+              label="Business Risk (Rb)"
+              value={rb}
+              onChange={setRb}
+              min={0.70}
+              max={1.00}
+              step={0.01}
+              minLabel="0.70 (High Risk)"
+              maxLabel="1.00 (Default)"
+              isModified={rb !== 1.0}
+              description="Reflects the volatility and predictability of the company's revenue and operating model. A cyclical business (e.g. mining) warrants a lower Rb than a stable consumer staple. Default 1.0 = minimal business risk."
+            />
+            <EditableSliderField
+              label="Financial Risk (Rf)"
+              value={rf}
+              onChange={setRf}
+              min={0.70}
+              max={1.00}
+              step={0.01}
+              minLabel="0.70 (High Risk)"
+              maxLabel="1.00 (Default)"
+              isModified={rf !== 1.0}
+              description="Captures balance sheet risk — primarily debt levels. A company with significant leverage has greater risk of financial distress. Default 1.0 = conservative, well-funded balance sheet."
+            />
+            <EditableSliderField
+              label="Earnings Visibility (Re)"
+              value={re}
+              onChange={setRe}
+              min={0.70}
+              max={1.00}
+              step={0.01}
+              minLabel="0.70 (High Risk)"
+              maxLabel="1.00 (Default)"
+              isModified={re !== 1.0}
+              description="How consistent and predictable future earnings are. A company with lumpy, project-based revenues or high analyst estimate dispersion warrants a lower Re. Default 1.0 = high earnings certainty."
+            />
+          </EditableInputsCard>
 
           <Card>
             <CardHeader className="pb-3"><CardTitle className="text-sm">Model Notes</CardTitle></CardHeader>

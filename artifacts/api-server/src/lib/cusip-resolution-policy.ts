@@ -9,6 +9,8 @@ export const VERIFIED_CUSIP_TICKERS: Record<string, string> = {
   "921943858": "VEA",
   "19762B202": "XCEM",
   "812215200": "SEG", // Seaport common stock; distinct from its subscription rights.
+  "14161W105": "CDLX", // Cardlytics common stock (pre-June 8, 2026 1-for-10 reverse split; still reported on some 13Fs).
+  "14161W303": "CDLX", // Cardlytics common stock (post-June 8, 2026 1-for-10 reverse split).
 };
 /** Class identity comes from the filing, never an issuer-name guess. */
 export function is13fRights(holding: { cusip: string; name: string }): boolean {

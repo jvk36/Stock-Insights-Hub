@@ -34,6 +34,8 @@ const CUSIP_TICKER_OVERRIDES: Record<string, string> = {
   "812215200": "SEG",  // "SEAPORT ENTMT GROUP INC" — 2024 HHH spinoff, not yet searchable
   "14161W105": "CDLX", // "CARDLYTICS INC" — pre-June 8, 2026 1-for-10 reverse split CUSIP (OpenFIGI dropped after split)
   "14161W303": "CDLX", // "CARDLYTICS INC" — post-June 8, 2026 1-for-10 reverse split CUSIP
+  "866966104": "SUNB", // "SUNBELT RENTALS HOLDINGS INC" — fka Ashtead Group plc (Mar 2, 2026 NYSE listing)
+  "CREST6610": "SUNB", // "Sunbelt Rentals Holdings ORD" — CREST depositary interest
   "093671105": "HRB",  // "BLOCK H & R INC" — Yahoo returns HRB.F (Frankfurt) first
   "225310101": "CACC", // "CREDIT ACCEP CORP MICH" — Yahoo returns 2D5.F (Frankfurt) first
   "44332N106": "HTHT", // "H WORLD GROUP LTD" — Yahoo returns CL4.F (Frankfurt) first

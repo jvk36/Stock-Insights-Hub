@@ -67,8 +67,11 @@ export async function getFundTickerHistory(cik: string, ticker: string): Promise
   if (!snapshot) return null;
   const { fund, filings } = snapshot;
   const warnings: string[] = [];
-  if (fundHistorySecurity(ticker).tickers.length > 1) {
+  const security = fundHistorySecurity(ticker);
+  if (security.tickers.includes("GOOG") && security.tickers.includes("GOOGL")) {
     warnings.push(`Position totals combine Alphabet Class A (GOOGL) and Class C (GOOG). Current price, quarterly highs/lows and price returns use ${ticker} only.`);
+  } else if (security.tickers.includes("SUNB") && security.tickers.includes("ASHTF")) {
+    warnings.push(`Position history links Ashtead Group plc (ASHTF) and Sunbelt Rentals Holdings, Inc. (SUNB) across the March 2026 rename and NYSE primary listing.`);
   }
   const firstDate = filings.at(-1)?.reportDate;
   const [history, quote] = await Promise.allSettled([
@@ -84,6 +87,18 @@ export async function getFundTickerHistory(cik: string, ticker: string): Promise
   }
   const prices = history.status === "fulfilled" ? history.value.prices : [];
   const quarters = buildFundTickerHistory(filings, ticker, prices);
+  const firstPriceDate = [...prices].sort((a, b) => a.date.localeCompare(b.date))[0]?.date;
+  if (firstPriceDate) {
+    const debutQuarter = quarters.find(q => {
+      const start = new Date(`${precedingQuarter(q.reportDate)}T00:00:00Z`);
+      start.setUTCDate(start.getUTCDate() + 1);
+      const startDate = start.toISOString().slice(0, 10);
+      return firstPriceDate > startDate && firstPriceDate <= q.reportDate && (Date.parse(firstPriceDate) - Date.parse(startDate)) / 86400000 > 7 && q.low !== null;
+    });
+    if (debutQuarter) {
+      warnings.push(`${debutQuarter.quarter} price range and change reflect available trading from ${firstPriceDate} (first trading day under ${ticker}) through ${debutQuarter.reportDate}.`);
+    }
+  }
   if (quarters.some(q => q.high === null || q.low === null)) warnings.push("Some quarters have incomplete price coverage; their price range is not shown.");
   return {
     cik, fundName: fund.name, ticker,

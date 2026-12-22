@@ -6,12 +6,16 @@ import { isNonCommon13f } from "./thirteen-f-security";
 export type HistoryPrice = { date: string; high: number | null; low: number | null; close: number | null };
 const finite = (v: number | null): v is number => v !== null && Number.isFinite(v);
 
-/** Verified, comparable share classes only; never group by generic issuer names. */
+/** Verified, comparable share classes and 1-for-1 renames only; never group by generic issuer names. */
 export function fundHistorySecurity(ticker: string) {
   const symbol = canonicalTicker(ticker);
-  return symbol === "GOOG" || symbol === "GOOGL"
-    ? { tickers: ["GOOG", "GOOGL"], cusips: ["02079K107", "02079K305"] }
-    : { tickers: symbol ? [symbol] : [], cusips: [] as string[] };
+  if (symbol === "GOOG" || symbol === "GOOGL") {
+    return { tickers: ["GOOG", "GOOGL"], cusips: ["02079K107", "02079K305"] };
+  }
+  if (symbol === "SUNB" || symbol === "ASHTF") {
+    return { tickers: ["SUNB", "ASHTF"], cusips: ["866966104", "CREST6610", "G05320109"] };
+  }
+  return { tickers: symbol ? [symbol] : [], cusips: [] as string[] };
 }
 
 /** All filing values are USD. Never interpret an unidentified retained tail as zero holdings. */
@@ -59,10 +63,27 @@ export function buildFundTickerHistory(filings: SummaryFiling[], ticker: string,
     const quotes = sortedPrices.filter(p => p.date >= startDate && p.date <= f.reportDate);
     const highs = quotes.map(p => p.high).filter(finite), lows = quotes.map(p => p.low).filter(finite);
     const closes = sortedPrices.filter(p => finite(p.close));
+    const quarterCloses = quotes.filter(p => finite(p.close));
     const before = closes.filter(p => p.date <= previousDate).at(-1);
-    const end = quotes.filter(p => finite(p.close)).at(-1);
+    const first = quarterCloses[0];
+    const end = quarterCloses.at(-1);
     const near = (a: string, b: string) => (Date.parse(a) - Date.parse(b)) / 86400000 <= 7;
     const completeRange = quotes.length > 0 && near(quotes[0]!.date, startDate) && near(f.reportDate, quotes.at(-1)!.date);
+    const isDebutQuarter =
+      !completeRange &&
+      quotes.length >= 2 &&
+      sortedPrices.length > 0 &&
+      quotes[0]!.date === sortedPrices[0]!.date &&
+      near(f.reportDate, quotes.at(-1)!.date);
+    const hasUsableRange = completeRange || isDebutQuarter;
+    const fullQuarterChange =
+      before && end && before.close! > 0 && near(previousDate, before.date) && near(f.reportDate, end.date)
+        ? (end.close! / before.close! - 1) * 100
+        : null;
+    const debutQuarterChange =
+      fullQuarterChange === null && isDebutQuarter && first && end && first.close! > 0
+        ? (end.close! / first.close! - 1) * 100
+        : null;
     return {
       quarter: `Q${Math.ceil(Number(f.reportDate.slice(5, 7)) / 3)} ${f.reportDate.slice(0, 4)}`,
       reportDate: f.reportDate, filingDate: f.filingDate,
@@ -72,10 +93,9 @@ export function buildFundTickerHistory(filings: SummaryFiling[], ticker: string,
       marketValue: current?.value ?? null,
       allocationPct: current && f.totalValue > 0 ? current.value / f.totalValue * 100 : null,
       activity,
-      low: completeRange && lows.length ? Math.min(...lows) : null,
-      high: completeRange && highs.length ? Math.max(...highs) : null,
-      priceChangePct: before && end && before.close! > 0 && near(previousDate, before.date) && near(f.reportDate, end.date)
-        ? (end.close! / before.close! - 1) * 100 : null,
+      low: hasUsableRange && lows.length ? Math.min(...lows) : null,
+      high: hasUsableRange && highs.length ? Math.max(...highs) : null,
+      priceChangePct: fullQuarterChange ?? debutQuarterChange,
     };
   });
 }

@@ -10,6 +10,7 @@ import { project13fHoldings } from "../lib/cusip-resolution-policy";
 import { loadTickerMappings } from "../lib/cusip-ticker-store";
 import { Get13fSummaryResponse, Get13fTickerOwnershipParams, Get13fTickerOwnershipResponse } from "@workspace/api-zod";
 import { MISCELLANEOUS_CUSIP } from "../lib/thirteen-f-retention";
+import { matchQuarterHoldings } from "../lib/thirteen-f-holdings-matcher";
 import {
   hedgeFundsTable,
   sec13fFilingsTable,
@@ -225,105 +226,7 @@ router.get("/13f/funds/:cik/holdings", async (req: Request, res: Response) => {
     const mappings = await loadTickerMappings([...currentStored, ...priorStored].map(h => h.cusip));
     const currentHoldings = project13fHoldings(currentStored, mappings, true);
     const priorHoldingsRaw = project13fHoldings(priorStored, mappings, true);
-    // Build lookup maps keyed by CUSIP (stable across quarters, unlike name strings)
-    const currentByCusip = new Map(currentHoldings.map((h) => [h.cusip, h]));
-    const priorByCusip   = new Map(priorHoldingsRaw.map((h) => [h.cusip, h]));
-
-    // Name normaliser — strips legal suffixes and share-class markers so that
-    // e.g. "ALPHABET INC" (CL A) and "ALPHABET INC" (CL C) map to "ALPHABET"
-    function normalizeName(name: string): string {
-      return name
-        .toUpperCase()
-        .replace(/ \(CUSIP:[A-Z0-9]+\)$/, "")
-        .replace(/\b(CORPORATION|INCORPORATED)\b/g, "")
-        .replace(/\b(INC|CORP|LTD|CO|PLC|LLC|LP|NV|AG|SA|SCA)\b\.?/g, "")
-        .replace(/\b(CLASS|CL)\s+[A-C]\b/g, "")
-        .replace(/\b(NEW|OLD|HOLDINGS|HLDGS|GROUP|SWITZ|DEL)\b/g, "")
-        .replace(/[^A-Z0-9\s]/g, "")
-        .replace(/\s+/g, " ")
-        .trim();
-    }
-
-    // Build normalised-name maps for holdings that have no CUSIP match in the other quarter
-    const priorUnmatched   = priorHoldingsRaw.filter((h) => !currentByCusip.has(h.cusip));
-    const currentUnmatched = currentHoldings.filter((h) => !priorByCusip.has(h.cusip));
-    const priorByNormName   = new Map(priorUnmatched.map((h) => [normalizeName(h.name), h]));
-    const currentByNormName = new Map(currentUnmatched.map((h) => [normalizeName(h.name), h]));
-
-    // Known CUSIP succession chains from corporate reorganisations / rebrands.
-    // Each entry maps an OLD cusip → its direct SUCCESSOR cusip.
-    // The chain is walked, so multi-hop transitions are resolved automatically.
-    const CUSIP_SUCCESSOR: Record<string, string> = {
-      "531229409": "531229722", // Liberty Media Corp Delaware → Liberty Media Corp Del (new series, Q2→Q3 2023)
-      "531229722": "530909100", // Liberty Media Corp Del → Liberty Live Holdings (Q3→Q4 2025)
-    };
-    const CUSIP_PREDECESSOR: Record<string, string> = Object.fromEntries(
-      Object.entries(CUSIP_SUCCESSOR).map(([old, succ]) => [succ, old]),
-    );
-
-    // Walk the successor chain from `cusip` until we find one that exists in `map`, or exhaust.
-    function walkChain(
-      cusip: string,
-      map: Map<string, unknown>,
-      direction: "successor" | "predecessor",
-    ): string | null {
-      const lookup = direction === "successor" ? CUSIP_SUCCESSOR : CUSIP_PREDECESSOR;
-      let cur = cusip;
-      for (let i = 0; i < 10; i++) {
-        const next = lookup[cur];
-        if (!next) break;
-        if (map.has(next)) return next;
-        cur = next;
-      }
-      return null;
-    }
-
-    // CUSIPs consumed via fallback matching (skip in main loop to avoid duplicates)
-    const priorConsumed   = new Set<string>();
-    const currentConsumed = new Set<string>();
-
-    // Pairs resolved by any fallback: [currentCusip, priorCusip]
-    const namePairs: Array<[string | null, string | null]> = [];
-
-    // Pass 1 — CUSIP succession chain (explicit corporate-action knowledge, highest priority)
-    // Catches rebrands like Liberty Media Corp Del → Liberty Live Holdings
-    for (const curr of currentUnmatched) {
-      if (currentConsumed.has(curr.cusip)) continue;
-      const predCusip = walkChain(curr.cusip, priorByCusip, "predecessor");
-      if (predCusip && !priorConsumed.has(predCusip)) {
-        namePairs.push([curr.cusip, predCusip]);
-        priorConsumed.add(predCusip);
-        currentConsumed.add(curr.cusip);
-      }
-    }
-    for (const prior of priorUnmatched) {
-      if (priorConsumed.has(prior.cusip)) continue;
-      const succCusip = walkChain(prior.cusip, currentByCusip, "successor");
-      if (succCusip && !currentConsumed.has(succCusip)) {
-        namePairs.push([succCusip, prior.cusip]);
-        priorConsumed.add(prior.cusip);
-        currentConsumed.add(succCusip);
-      }
-    }
-
-    // Pass 2 — name normalisation (catches share-class switches like Alphabet CL A → CL C)
-    for (const curr of currentUnmatched) {
-      if (currentConsumed.has(curr.cusip)) continue;
-      const normKey = normalizeName(curr.name);
-      const matched = priorByNormName.get(normKey);
-      if (matched && !priorConsumed.has(matched.cusip)) {
-        namePairs.push([curr.cusip, matched.cusip]);
-        priorConsumed.add(matched.cusip);
-        currentConsumed.add(curr.cusip);
-      }
-    }
-
-    // Full outer join: union of CUSIPs from both quarters, minus those handled via fallback pairs
-    const allCusips = new Set([...currentByCusip.keys(), ...priorByCusip.keys()]);
-    for (const [cc, pc] of namePairs) {
-      if (cc) allCusips.delete(cc);
-      if (pc) allCusips.delete(pc);
-    }
+    const matchedPairs = matchQuarterHoldings(currentHoldings, priorHoldingsRaw);
 
     // Total values — stored as actual dollars from the XML <value> field
     const currentTotalValue = currentFiling.totalValueThousands ?? 0;
@@ -385,19 +288,8 @@ router.get("/13f/funds/:cik/holdings", async (req: Request, res: Response) => {
       };
     }
 
-    // Build comparison rows — CUSIP-matched positions
-    const rows = [...allCusips].map((cusip) => {
-      const curr  = currentByCusip.get(cusip) ?? null;
-      const prior = priorByCusip.get(cusip)   ?? null;
-      return buildRow(curr, prior);
-    });
-
-    // Add name-fallback pairs (e.g. Alphabet Class A → Class C share-class switches)
-    for (const [currentCusip, priorCusip] of namePairs) {
-      const curr  = currentCusip ? (currentByCusip.get(currentCusip) ?? null) : null;
-      const prior = priorCusip  ? (priorByCusip.get(priorCusip)     ?? null) : null;
-      rows.push(buildRow(curr, prior));
-    }
+    // Build comparison rows from matched (current, prior) pairs
+    const rows = matchedPairs.map(([curr, prior]) => buildRow(curr, prior));
 
     // Sort: active positions by current market value desc; exited positions at bottom by prior value desc
     rows.sort((a, b) => {
